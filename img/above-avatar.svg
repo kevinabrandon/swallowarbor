@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7a3f33"/>
+      <stop offset="0.35" stop-color="#c26c45"/>
+      <stop offset="0.7" stop-color="#d49971"/>
+      <stop offset="1" stop-color="#f0b48a"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.95" r="0.6">
+      <stop offset="0" stop-color="#ffd8b0" stop-opacity="0.7"/>
+      <stop offset="1" stop-color="#ffd8b0" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1000" height="1000" fill="url(#sky)"/>
+  <rect width="1000" height="1000" fill="url(#glow)"/>
+  <g fill="#1d2333" transform="translate(500 500) rotate(35) scale(0.95) translate(-500 -445)">
+    <rect x="418" y="194" width="164" height="15" rx="7.5"/>
+    <path d="M482,232 C482,190 518,190 518,232 Z"/>
+    <path d="M465,236 C467,214 533,214 535,236 L544,322 L542,430 L512,735 L488,735 L458,430 L456,322 Z"/>
+    <path d="M150,316 L850,316 C872,318 884,330 884,346 L884,374 C884,388 872,398 850,400 L150,400 C128,398 116,388 116,374 L116,346 C116,330 128,318 150,316 Z"/>
+    <path d="M462,446 L316,396" stroke="#1d2333" stroke-width="12" stroke-linecap="round" fill="none"/>
+    <path d="M538,446 L684,396" stroke="#1d2333" stroke-width="12" stroke-linecap="round" fill="none"/>
+    <path d="M398,694 L602,694 C614,694 620,702 620,712 L620,732 C620,742 614,748 602,748 L398,748 C386,748 380,742 380,732 L380,712 C380,702 386,694 398,694 Z"/>
+    <ellipse cx="436" cy="456" rx="10" ry="19"/>
+    <ellipse cx="564" cy="456" rx="10" ry="19"/>
+    <path d="M440,452 L462,442 M560,452 L538,442" stroke="#1d2333" stroke-width="8" fill="none"/>
+  </g>
+</svg>
