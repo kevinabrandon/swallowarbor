@@ -3,6 +3,11 @@
 // the browser, no server of our own. The newest post's screenshot leads, the rest are a list; a click opens the
 // screenshot. Every 30 s the feed is checked again, and a post that is new since the last check flies its aircraft's
 // silhouette across the banner (shapes.js, tar1090's shapes; aircraft-types.js names the type).
+//
+// Photos of the airframe come from planespotters.net's public API, looked up from the browser by the registration or
+// address the bot puts in the screenshot's alt text (older posts: the flight, when it is a registration), the way
+// tar1090 does it. Their terms: the thumbnail as served, the photographer named, a link back. Lookups are cached in
+// localStorage, run two at a time, and only for rows that have scrolled into view.
 
 const ACTOR = "above.swallowarbor.com";
 const API = "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed";
@@ -30,6 +35,8 @@ const place = (code) => AIRPORTS[code] || code;
 // ---- one post, taken apart ----------------------------------------------------------------------------------
 // "#QXE2249 SAN-SBP, Embraer ERJ-170-200 (long wing) (Horizon Air, 2017) : 0.5 mi away @ 3575 ft and 53.0° frm hrzn,
 //  heading N @ 243mi/h 23:25:09. #AfterHours #WelcomeHome #AboveSwallowArbor ..." (older posts lack the type part)
+// a US registration, or a hyphenated one (C-GABC, G-ABCD, VH-ABC): a flight that is one names the airframe itself
+const REGISTRATION = /^(N[1-9]\d{0,4}[A-Z]{0,2}|[A-Z0-9]{1,2}-[A-Z0-9]{2,5})$/;
 const FACTS = /([\d.]+) mi away @ (\d+) ft and ([\d.]+)° frm hrzn, heading ([NSEW]{1,3}) @ (\d+)\s*mi\/h (\d\d:\d\d:\d\d)/;
 function parsePost(item) {
   const post = item.post, r = post.record || {}, text = r.text || "";
@@ -47,10 +54,14 @@ function parsePost(item) {
   const desc = head && head[3] && head[3] !== "?" ? head[3] : "";
   const img = (post.embed && post.embed.images && post.embed.images[0]) || null;
   const legs = head && head[2] ? head[2].split("-") : [];
+  const alt = img ? img.alt || "" : "";
+  const flight = head ? head[1] : body.split(" ")[0].replace(/^#/, "");
+  const regM = alt.match(/registration ([A-Z0-9-]+)/), hexM = alt.match(/\bhex ([0-9A-F]{6})\b/);
+  const reg = regM ? regM[1] : REGISTRATION.test(flight) ? flight : "";
   return {
     uri: post.uri, link: `https://bsky.app/profile/${ACTOR}/post/${post.uri.split("/").pop()}`,
     at: new Date(r.createdAt || post.indexedAt), text,
-    flight: head ? head[1] : body.split(" ")[0].replace(/^#/, ""),
+    flight, reg, hex: hexM ? hexM[1] : "",
     route: legs, routeWords: legs.length ? legs.map(place).join(" to ") : "",
     desc, operator, year, tags,
     dist: facts[1] || "", alt: facts[2] || "", el: facts[3] || "", heading: facts[4] || "", speed: facts[5] || "",
@@ -78,6 +89,64 @@ function markerFor(p) {
 function silhouette(p, height, fill, stroke, strokeWidth) {
   const [name, scale] = markerFor(p);
   return shapeSVG(name, height * scale, fill, stroke, strokeWidth);
+}
+
+// ---- planespotters.net photos ----------------------------------------------------------------------------------
+const PHOTO_API = "https://api.planespotters.net/pub/photos";
+const PHOTO_TTL = { hit: 7 * 86400e3, miss: 86400e3 };
+const photoCache = new Map();                 // key -> photo record or null; mirrors localStorage "ps:" entries
+const photoWaiting = new Map();               // key -> callbacks waiting on a lookup in flight
+const photoQueue = []; let photoBusy = 0;
+function photoKey(p) { return p.hex ? `hex/${p.hex.toLowerCase()}` : p.reg ? `reg/${p.reg}` : ""; }
+function photoStored(key) {
+  if (photoCache.has(key)) return photoCache.get(key);
+  try {
+    const raw = localStorage.getItem("ps:" + key); if (!raw) return undefined;
+    const rec = JSON.parse(raw);
+    if (Date.now() - rec.at > (rec.photo ? PHOTO_TTL.hit : PHOTO_TTL.miss)) { localStorage.removeItem("ps:" + key); return undefined; }
+    photoCache.set(key, rec.photo); return rec.photo;
+  } catch (e) { return undefined; }
+}
+function photoKeep(key, photo) {
+  photoCache.set(key, photo);
+  try { localStorage.setItem("ps:" + key, JSON.stringify({ at: Date.now(), photo })); } catch (e) { /* storage full or off */ }
+}
+async function photoLookup(key) {
+  const r = await fetch(`${PHOTO_API}/${key}`);
+  if (!r.ok) throw new Error(`planespotters answered ${r.status}`);
+  const j = await r.json(); const ph = (j.photos || [])[0];
+  if (!ph) return null;
+  return { thumb: ph.thumbnail.src, large: (ph.thumbnail_large || ph.thumbnail).src, w: (ph.thumbnail_large || ph.thumbnail).size.width,
+           h: (ph.thumbnail_large || ph.thumbnail).size.height, link: ph.link, by: ph.photographer };
+}
+function photoPump() {
+  while (photoBusy < 2 && photoQueue.length) {
+    const key = photoQueue.shift(); photoBusy++;
+    photoLookup(key).then((photo) => photoKeep(key, photo), () => photoCache.set(key, null))
+      .finally(() => { photoBusy--; const cbs = photoWaiting.get(key) || []; photoWaiting.delete(key); for (const cb of cbs) cb(photoCache.get(key)); photoPump(); });
+  }
+}
+// cb(photo) is called at once with a cached answer, else after the lookup (photo is null when there is none)
+function withPhoto(p, cb) {
+  const key = photoKey(p); if (!key) { cb(null); return; }
+  const have = photoStored(key);
+  if (have !== undefined) { cb(have); return; }
+  if (!photoWaiting.has(key)) { photoWaiting.set(key, []); photoQueue.push(key); }
+  photoWaiting.get(key).push(cb); photoPump();
+}
+// a row looks its photo up when it scrolls into view, so a long list does not hit the API all at once
+const photoWatcher = "IntersectionObserver" in window ? new IntersectionObserver((entries) => {
+  for (const e of entries) if (e.isIntersecting) { photoWatcher.unobserve(e.target); e.target._wantPhoto && e.target._wantPhoto(); }
+}, { rootMargin: "200px" }) : null;
+function whenVisible(node, fn) { if (photoWatcher) { node._wantPhoto = fn; photoWatcher.observe(node); } else fn(); }
+function credit(photo, cls) {
+  const c = el("span", cls || "credit"); c.append("photo ");
+  const a = el("a", null, photo.by); a.href = photo.link; a.target = "_blank"; a.rel = "noopener"; c.append(a);
+  return c;
+}
+function photoImg(photo, cls, alt) {
+  const img = document.createElement("img"); img.className = cls; img.src = photo.large; img.width = photo.w; img.height = photo.h;
+  img.alt = alt; img.loading = "lazy"; return img;
 }
 
 // ---- rendering ------------------------------------------------------------------------------------------------
@@ -121,11 +190,19 @@ let primed = false;
 function renderLatest(p) {
   const box = $("latest"); box.replaceChildren();
   if (!p) { box.append(el("p", "muted", "Nothing posted yet.")); return; }
-  box.append(headLine(p));                                      // who it is above the picture, the rest below
+  box.append(headLine(p));                                      // who it is above the pictures, the rest below
+  const pics = el("div", "pics"); box.append(pics);
   if (p.full) {
     const img = document.createElement("img"); img.className = "shot"; img.src = p.full; img.alt = p.alt_text || `${p.flight} over the house`;
-    img.addEventListener("click", () => openLightbox(p)); box.append(img);
+    img.addEventListener("click", () => openLightbox(p)); pics.append(img);
   }
+  withPhoto(p, (photo) => {
+    if (!photo || box.dataset.uri !== p.uri) return;
+    const fig = el("figure", "photo"); fig.append(photoImg(photo, "plane", `${p.flight}, the aircraft itself`));
+    const cap = el("figcaption"); cap.append(credit(photo)); fig.append(cap);
+    fig.addEventListener("click", () => openLightbox(p)); pics.prepend(fig); pics.classList.add("two");
+  });
+  box.dataset.uri = p.uri;
   if (whatLine(p)) box.append(el("div", "what", whatLine(p)));
   if (factsLine(p)) box.append(el("div", "facts", factsLine(p)));
   if (p.tags.length) box.append(tagChips(p));
@@ -133,12 +210,21 @@ function renderLatest(p) {
 }
 function row(p, fresh) {
   const li = el("li", fresh ? "fresh" : null); li.tabIndex = 0; li.setAttribute("role", "button");
-  if (p.thumb) { const img = document.createElement("img"); img.className = "thumb"; img.src = p.thumb; img.alt = ""; img.loading = "lazy"; li.append(img); }
-  else { const n = el("div", "nothumb"); n.innerHTML = silhouette(p, 40, "currentColor", "currentColor", 0.4); li.append(n); }
+  let pic;
+  if (p.thumb) { pic = document.createElement("img"); pic.className = "thumb"; pic.src = p.thumb; pic.alt = ""; pic.loading = "lazy"; }
+  else { pic = el("div", "nothumb"); pic.innerHTML = silhouette(p, 40, "currentColor", "currentColor", 0.4); }
+  li.append(pic);
   const body = el("div", "body");
   body.append(headLine(p));
   if (whatLine(p)) body.append(el("div", "what", whatLine(p)));
-  body.append(el("div", "facts", [factsLine(p), ...p.tags.map((t) => t.slice(1).replace(/([a-z])([A-Z0-9])/g, "$1 $2"))].filter(Boolean).join(" · ")));
+  const facts = el("div", "facts", [factsLine(p), ...p.tags.map((t) => t.slice(1).replace(/([a-z])([A-Z0-9])/g, "$1 $2"))].filter(Boolean).join(" · "));
+  body.append(facts);
+  whenVisible(li, () => withPhoto(p, (photo) => {
+    if (!photo) return;
+    const img = document.createElement("img"); img.className = "thumb plane"; img.src = photo.thumb; img.alt = `${p.flight}, the aircraft`; img.loading = "lazy";
+    pic.replaceWith(img); pic = img;
+    facts.append(" · ", credit(photo, "credit"));
+  }));
   li.append(body, el("div", "when", when(p.at)));
   const open = () => openLightbox(p);
   li.addEventListener("click", open);
@@ -153,6 +239,12 @@ function renderList(freshUris) {
 function openLightbox(p) {
   const d = $("lb");
   $("lb-img").src = p.full || p.thumb || ""; $("lb-img").alt = p.alt_text || ""; $("lb-img").hidden = !(p.full || p.thumb);
+  const ph = $("lb-photo"); ph.replaceChildren(); ph.hidden = true; d.dataset.uri = p.uri;
+  withPhoto(p, (photo) => {
+    if (!photo || d.dataset.uri !== p.uri) return;
+    ph.append(photoImg(photo, "plane", `${p.flight}, the aircraft itself`));
+    const cap = el("figcaption"); cap.append(credit(photo)); ph.append(cap); ph.hidden = false;
+  });
   const t = $("lb-text"); t.replaceChildren(headLine(p));
   if (whatLine(p)) t.append(el("div", "what", whatLine(p)));
   if (factsLine(p)) t.append(el("div", "facts", factsLine(p)));
@@ -183,7 +275,7 @@ async function refresh() {
     posts = [...known.values()].sort((a, b) => b.at - a.at);
     if (!cursor) cursor = got.cursor;
     renderLatest(posts[0]); renderList(fresh);
-    $("status").textContent = `Updated ${shortTime(new Date())} · checks Bluesky every 30 seconds · the receiver is readsb on a FlightAware Pro Stick`;
+    $("status").textContent = `Updated ${shortTime(new Date())} · checks Bluesky every 30 seconds · aircraft photos from planespotters.net · the receiver is readsb on a FlightAware Pro Stick`;
     if (primed) { let delay = 0; for (const p of posts.filter((x) => fresh.has(x.uri)).reverse()) { setTimeout(() => flyPlane(p), delay); delay += 4000; } }
     primed = true;
   } catch (e) {

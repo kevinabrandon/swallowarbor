@@ -20,6 +20,13 @@ words, the aircraft and the numbers taken from the post's text; the rest are a l
 screenshot. It checks again every 30 seconds, and a post that is new since the last check flies the aircraft's
 silhouette across the banner.
 
+Photos of the airframes come from [planespotters.net](https://www.planespotters.net)'s public API, looked up from
+the browser the way tar1090 does it (by the registration or 24-bit address the bot writes into the screenshot's
+alt text; for older posts, by the flight when it is a registration). Their terms: the thumbnail as served, the
+photographer named, a link back; no other use of the picture. The photo is the row's thumbnail and leads the
+newest sighting and the lightbox, the screenshot beside or below it. Lookups are cached in the browser for a
+week (a day when there is no photo), run two at a time, and only for rows that have scrolled into view.
+
 - `above/shapes.js`: the silhouettes and the type-to-shape tables from
   [tar1090](https://github.com/wiedehopf/tar1090)'s `markers.js` (GPL-2.0, Matthias Wirth and contributors, after
   FlightAware's dump1090; the A320 and 737 shapes by pimlie), with two small functions of ours at the end. Generated,
