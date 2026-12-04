@@ -11,7 +11,7 @@ html, body { margin: 0; }
 .hero .avatar { flex: 0 0 auto; width: clamp(52px, 8vw, 72px); height: auto; border-radius: 50%; box-shadow: 0 2px 10px rgba(20, 24, 40, .25); margin-top: 4px; }
 .hero h1 { font-size: clamp(34px, 6.4vw, 56px); margin: 0; }
 .hero h1 a { color: inherit; text-decoration: none; }
-.hero h1 .above { display: block; font-size: .62em; opacity: .85; }
+.hero h1 .above { display: block; font-size: .62em; opacity: .85; margin-bottom: .1em; }
 .hero .tag { margin: 10px 0 0; font-size: clamp(14px, 1.8vw, 17px); line-height: 1.45; max-width: 46ch; }
 .hero .tag a { color: inherit; }
 
