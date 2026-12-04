@@ -8,6 +8,10 @@
 // address the bot puts in the screenshot's alt text (older posts: the flight, when it is a registration), the way
 // tar1090 does it. Their terms: the thumbnail as served, the photographer named, a link back. Lookups are cached in
 // localStorage, run two at a time, and only for rows that have scrolled into view.
+//
+// A row's picture is the planespotters photo when there is one, else the airline's logo (FlightAware's, by the
+// three-letter airline code that starts an airline callsign), else the post's screenshot. The newest sighting and
+// the lightbox carry the logo as a badge by the flight number.
 
 const ACTOR = "above.swallowarbor.com";
 const API = "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed";
@@ -149,6 +153,19 @@ function photoImg(photo, cls, alt) {
   img.alt = alt; img.loading = "lazy"; return img;
 }
 
+// ---- airline logos -------------------------------------------------------------------------------------------
+const LOGO_URL = "https://www.flightaware.com/images/airline_logos/180px/";
+const logoKnown = new Map();                  // code -> true/false once the browser has tried it
+function airlineCode(p) { const m = /^([A-Z]{3})\d/.exec(p.flight || ""); return m ? m[1] : ""; }
+// cb(img) when the airline's logo exists and has loaded; nothing when there is no airline or no logo for it
+function withLogo(p, cls, cb) {
+  const code = airlineCode(p); if (!code || logoKnown.get(code) === false) return;
+  const img = document.createElement("img"); img.className = cls; img.alt = `${code} logo`; img.referrerPolicy = "no-referrer";
+  img.onload = () => { logoKnown.set(code, true); cb(img); };
+  img.onerror = () => logoKnown.set(code, false);
+  img.src = `${LOGO_URL}${code}.png`;
+}
+
 // ---- rendering ------------------------------------------------------------------------------------------------
 function factsLine(p) {
   const parts = [];
@@ -165,9 +182,10 @@ function typeName(d) {
   return AIRCRAFT_TYPES[d][0].replace(/\b([A-Z]{3,})\b/g, (w) => w[0] + w.slice(1).toLowerCase()) + ` (${d})`;
 }
 function whatLine(p) { return [typeName(p.desc), p.operator, p.year].filter(Boolean).join(" · "); }
-function headLine(p) {
+function headLine(p, badge) {
   const h = el("div", "head");
-  h.append(el("span", "flight", p.flight));
+  const f = el("span", "flight", p.flight); h.append(f);
+  if (badge) withLogo(p, "badge", (img) => f.prepend(img));
   if (p.routeWords) h.append(el("span", "route", p.routeWords));
   return h;
 }
@@ -190,7 +208,7 @@ let primed = false;
 function renderLatest(p) {
   const box = $("latest"); box.replaceChildren();
   if (!p) { box.append(el("p", "muted", "Nothing posted yet.")); return; }
-  box.append(headLine(p));                                      // who it is above the pictures, the rest below
+  box.append(headLine(p, true));                                // who it is above the pictures, the rest below
   const pics = el("div", "pics"); box.append(pics);
   if (p.full) {
     const img = document.createElement("img"); img.className = "shot"; img.src = p.full; img.alt = p.alt_text || `${p.flight} over the house`;
@@ -210,21 +228,26 @@ function renderLatest(p) {
 }
 function row(p, fresh) {
   const li = el("li", fresh ? "fresh" : null); li.tabIndex = 0; li.setAttribute("role", "button");
-  let pic;
+  // the picture: the screenshot (or the silhouette) first, the airline's logo over it, a photo of the airframe over that
+  let pic, rank = 0;
   if (p.thumb) { pic = document.createElement("img"); pic.className = "thumb"; pic.src = p.thumb; pic.alt = ""; pic.loading = "lazy"; }
   else { pic = el("div", "nothumb"); pic.innerHTML = silhouette(p, 40, "currentColor", "currentColor", 0.4); }
   li.append(pic);
+  const setPic = (node, r) => { if (r > rank) { pic.replaceWith(node); pic = node; rank = r; } };
   const body = el("div", "body");
   body.append(headLine(p));
   if (whatLine(p)) body.append(el("div", "what", whatLine(p)));
   const facts = el("div", "facts", [factsLine(p), ...p.tags.map((t) => t.slice(1).replace(/([a-z])([A-Z0-9])/g, "$1 $2"))].filter(Boolean).join(" · "));
   body.append(facts);
-  whenVisible(li, () => withPhoto(p, (photo) => {
-    if (!photo) return;
-    const img = document.createElement("img"); img.className = "thumb plane"; img.src = photo.thumb; img.alt = `${p.flight}, the aircraft`; img.loading = "lazy";
-    pic.replaceWith(img); pic = img;
-    facts.append(" · ", credit(photo, "credit"));
-  }));
+  whenVisible(li, () => {
+    withLogo(p, "thumb logo", (img) => setPic(img, 1));
+    withPhoto(p, (photo) => {
+      if (!photo) return;
+      const img = document.createElement("img"); img.className = "thumb plane"; img.src = photo.thumb; img.alt = `${p.flight}, the aircraft`; img.loading = "lazy";
+      setPic(img, 2);
+      facts.append(" · ", credit(photo, "credit"));
+    });
+  });
   li.append(body, el("div", "when", when(p.at)));
   const open = () => openLightbox(p);
   li.addEventListener("click", open);
@@ -245,7 +268,7 @@ function openLightbox(p) {
     ph.append(photoImg(photo, "plane", `${p.flight}, the aircraft itself`));
     const cap = el("figcaption"); cap.append(credit(photo)); ph.append(cap); ph.hidden = false;
   });
-  const t = $("lb-text"); t.replaceChildren(headLine(p));
+  const t = $("lb-text"); t.replaceChildren(headLine(p, true));
   if (whatLine(p)) t.append(el("div", "what", whatLine(p)));
   if (factsLine(p)) t.append(el("div", "facts", factsLine(p)));
   if (p.tags.length) t.append(tagChips(p));

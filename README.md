@@ -24,7 +24,9 @@ Photos of the airframes come from [planespotters.net](https://www.planespotters.
 the browser the way tar1090 does it (by the registration or 24-bit address the bot writes into the screenshot's
 alt text; for older posts, by the flight when it is a registration). Their terms: the thumbnail as served, the
 photographer named, a link back; no other use of the picture. The photo is the row's thumbnail and leads the
-newest sighting and the lightbox, the screenshot beside or below it. Lookups are cached in the browser for a
+newest sighting and the lightbox, the screenshot beside or below it. A row without a photo shows the airline's logo
+(FlightAware's, by the three-letter code that starts an airline callsign, loaded straight by the browser), and
+without either the screenshot's thumbnail; the newest sighting and the lightbox carry the logo as a badge. Lookups are cached in the browser for a
 week (a day when there is no photo), run two at a time, and only for rows that have scrolled into view.
 
 - `above/shapes.js`: the silhouettes and the type-to-shape tables from
