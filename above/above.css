@@ -1,0 +1,76 @@
+/* Above Swallow Arbor: the bot's Bluesky feed in the house's colours (swallow.css, Dusk). */
+html, body { margin: 0; }
+.muted { color: var(--ink-2); }
+.wrap { max-width: 44rem; margin: 0 auto; padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
+
+/* the banner: the same sunset as the home page, shorter, with the bot's avatar and the name */
+.hero { position: relative; background: var(--sky-1); overflow: hidden; }
+.hero img:not(.avatar) { display: block; width: 100%; height: clamp(220px, 34vw, 340px); object-fit: cover; object-position: center 38%; }
+.hero .over { position: absolute; inset: 0; display: flex; align-items: flex-start; }
+.hero .hero-row { display: flex; gap: 18px; align-items: flex-start; padding-top: max(clamp(22px, 4vw, 44px), env(safe-area-inset-top)); color: var(--sky-ink); }
+.hero .avatar { flex: 0 0 auto; width: clamp(52px, 8vw, 72px); height: auto; border-radius: 50%; box-shadow: 0 2px 10px rgba(20, 24, 40, .25); margin-top: 4px; }
+.hero h1 { font-size: clamp(34px, 6.4vw, 56px); margin: 0; }
+.hero h1 a { color: inherit; text-decoration: none; }
+.hero h1 .above { display: block; font-size: .62em; opacity: .85; }
+.hero .tag { margin: 10px 0 0; font-size: clamp(14px, 1.8vw, 17px); line-height: 1.45; max-width: 46ch; }
+.hero .tag a { color: inherit; }
+
+main { padding: 28px 0 64px; display: grid; gap: 28px; }
+
+/* the latest sighting: its screenshot, then the words */
+.latest { display: grid; gap: 12px; }
+.latest .shot { display: block; max-width: 100%; max-height: 76vh; height: auto; margin: 0 auto; border-radius: var(--radius-lg); border: 1px solid var(--line); background: var(--surface); cursor: zoom-in; }
+.latest .head .flight { font-size: 30px; }
+.head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.flight { font-family: var(--font-display); font-size: 26px; line-height: 1.1; }
+.route { font-family: var(--font-display); font-size: 20px; color: var(--sea); }
+.what { font-size: 17px; }
+.facts { color: var(--ink-2); font-size: 14px; }
+.tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+.tags .sa-chip { color: var(--sea); font-weight: 500; font-size: 12px; padding: 1px 8px; }
+.when { color: var(--ink-2); font-size: 14px; }
+.when a { color: var(--ink-2); }
+
+/* the list: a thumbnail and the words; a click opens the screenshot */
+.feed { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.feed li { display: flex; gap: 14px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-md);
+  background: var(--surface); cursor: pointer; min-width: 0; }
+.feed li:hover { background: var(--surface-raised); }
+.feed li.fresh { border-color: var(--sea); }
+.feed .thumb { flex: 0 0 auto; width: 72px; height: 72px; border-radius: var(--radius-sm); object-fit: cover; background: var(--surface-raised); }
+.feed .nothumb { flex: 0 0 auto; width: 72px; height: 72px; border-radius: var(--radius-sm); background: var(--surface-raised); display: grid; place-items: center; color: var(--sea); }
+.feed .body { min-width: 0; flex: 1 1 auto; display: grid; gap: 2px; }
+.feed .flight { font-size: 19px; }
+.feed .route { font-size: 16px; }
+.feed .what { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.feed .facts { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+.feed .when { flex: 0 0 auto; font-size: 13px; text-align: right; align-self: flex-start; }
+.more-row { margin: 14px 0 0; text-align: center; }
+.status { font-size: 13px; margin: 0; }
+
+/* the lightbox */
+dialog.lb { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); color: var(--ink); padding: 0;
+  width: min(760px, 94vw); max-height: 94vh; overflow: auto; }
+dialog.lb::backdrop { background: rgba(10, 12, 18, .7); }
+dialog.lb img { display: block; width: 100%; height: auto; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+dialog.lb .lb-body { padding: 14px 18px 18px; display: grid; gap: 8px; }
+dialog.lb .lb-row { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+dialog.lb .lb-close { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; border-radius: 50%; border: 0; background: rgba(22, 25, 37, .75); color: var(--ink);
+  font-size: 22px; line-height: 1; cursor: pointer; }
+
+/* the flyover: a silhouette of the aircraft crossing the banner when a new sighting is posted, contrail behind */
+.flyover { position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; color: #fff; will-change: transform;
+  filter: drop-shadow(0 2px 6px rgba(20, 24, 40, .45)); }
+.flyover svg { display: block; }
+.flyover::before { content: ""; position: absolute; left: calc(50% - 3px); top: 92%; width: 6px; height: 260%;
+  border-radius: 3px; background: linear-gradient(to bottom, rgba(255, 255, 255, .75), rgba(255, 255, 255, 0)); }
+
+@media (max-width: 600px) {
+  .hero .hero-row { gap: 12px; }
+  .hero .tag { display: none; }
+  .feed li { align-items: flex-start; }
+  .feed .thumb, .feed .nothumb { width: 56px; height: 56px; }
+  .feed .when { display: none; }
+  .feed .what, .feed .facts { white-space: normal; }
+}
+@media (prefers-reduced-motion: reduce) { .flyover { display: none; } }

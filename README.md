@@ -9,6 +9,27 @@ Plain static HTML, no build step: edit `index.html`, push to `main`, and Pages r
 
 The domain is registered at GoDaddy and its DNS is at Cloudflare. The records, the Bluesky handle that uses the domain, and the deployment notes are in the private homelab repo under `services/swallowarbor/`.
 
+## above/: the planes overhead
+
+https://swallowarbor.com/above/ (and https://above.swallowarbor.com, which redirects there) is the feed of the
+[@above.swallowarbor.com](https://bsky.app/profile/above.swallowarbor.com) Bluesky account, the bot that posts every
+aircraft the house's ADS-B receiver tracks overhead, in the site's own look. It is a static page: `above/above.js`
+reads the account's posts from Bluesky's public API in the browser (`app.bsky.feed.getAuthorFeed`, no key, CORS
+open) and the screenshots come from Bluesky's CDN. The newest post's screenshot leads, with the flight, the route in
+words, the aircraft and the numbers taken from the post's text; the rest are a list, and a click on any opens its
+screenshot. It checks again every 30 seconds, and a post that is new since the last check flies the aircraft's
+silhouette across the banner.
+
+- `above/shapes.js`: the silhouettes and the type-to-shape tables from
+  [tar1090](https://github.com/wiedehopf/tar1090)'s `markers.js` (GPL-2.0, Matthias Wirth and contributors, after
+  FlightAware's dump1090; the A320 and 737 shapes by pimlie), with two small functions of ours at the end. Generated,
+  not hand-edited: the generator lives in the private perch repo (`tools/make_shapes.py`). That file stays GPL-2.0.
+- `above/aircraft-types.js`: ICAO type designator to name, description and wake category, tar1090-db's table, used to
+  match a post's aircraft name to a shape.
+- `above/airports.js`: IATA code to place ("San Luis Obispo, CA"), from [OurAirports](https://ourairports.com/data/),
+  public domain.
+- Try the flyover: `?flyover=300&type=B738` on the URL (a compass track, 0 north and 90 east, and a type).
+
 ## Look
 
 The page follows the Swallow Arbor design (Dusk theme, Young Serif for the name, Figtree for text). `swallow.css`

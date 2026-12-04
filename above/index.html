@@ -4,25 +4,53 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Above Swallow Arbor</title>
-<meta name="description" content="Aircraft passing over Swallow Arbor, posted to Bluesky as @above.swallowarbor.com.">
+<meta name="description" content="The aircraft passing over Swallow Arbor, as the house's ADS-B receiver sees them. Posted to Bluesky as @above.swallowarbor.com.">
 <meta name="theme-color" content="#161925">
-<link rel="canonical" href="https://bsky.app/profile/above.swallowarbor.com">
-<meta http-equiv="refresh" content="0; url=https://bsky.app/profile/above.swallowarbor.com">
-<script>location.replace("https://bsky.app/profile/above.swallowarbor.com");</script>
+<meta property="og:title" content="Above Swallow Arbor">
+<meta property="og:description" content="The aircraft passing over Swallow Arbor, as the house's ADS-B receiver sees them.">
+<meta property="og:image" content="https://swallowarbor.com/img/above-avatar.png">
+<link rel="icon" href="../img/above-avatar.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://public.api.bsky.app">
+<link rel="preconnect" href="https://cdn.bsky.app">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Young+Serif&display=swap">
 <link rel="stylesheet" href="../swallow.css">
-<style>
-  html, body { margin: 0; }
-  main { max-width: 40rem; margin: 0 auto; padding: 48px 20px; }
-  main p { font-size: 18px; line-height: 1.6; }
-</style>
+<link rel="stylesheet" href="above.css">
 </head>
 <body class="sa-page">
-  <main>
-    <h1 class="sa-name">Above Swallow Arbor</h1>
-    <p>The planes overhead are on Bluesky: <a href="https://bsky.app/profile/above.swallowarbor.com">@above.swallowarbor.com</a>.</p>
+  <header class="hero" id="sky">
+    <img src="../img/backyard-sunset.jpg" srcset="../img/backyard-sunset-1000.jpg 1000w, ../img/backyard-sunset.jpg 1800w" sizes="100vw"
+         alt="Sunset over the hills of the Central Coast: an apricot sky fading to ember at the horizon, the ocean a thin line beyond the hills.">
+    <div class="over"><div class="wrap hero-row">
+      <img class="avatar" src="../img/above-avatar.svg" alt="" width="64" height="64">
+      <div>
+        <h1 class="sa-name"><a href="../">Swallow Arbor</a> <span class="above">Above</span></h1>
+        <p class="tag">The planes over the house, as the roof's ADS-B receiver sees them. Each one is posted to Bluesky as
+          <a href="https://bsky.app/profile/above.swallowarbor.com">@above.swallowarbor.com</a>; this page is that feed.</p>
+      </div>
+    </div></div>
+  </header>
+  <main class="wrap">
+    <section id="latest" class="latest" aria-label="Latest sighting" aria-live="polite"><p class="muted">Loading the latest sightings…</p></section>
+    <section aria-label="Earlier sightings">
+      <h2 class="sa-label" id="earlier-h">Earlier</h2>
+      <ol id="feed" class="feed"></ol>
+      <p id="more-row" class="more-row" hidden><button id="more" class="sa-btn" type="button">Earlier still</button></p>
+    </section>
+    <p id="status" class="status muted"></p>
   </main>
+  <dialog id="lb" class="lb" aria-label="Sighting">
+    <button id="lb-close" class="lb-close" type="button" aria-label="Close">×</button>
+    <img id="lb-img" alt="">
+    <div class="lb-body">
+      <div id="lb-text" class="lb-text"></div>
+      <div class="lb-row"><span id="lb-when" class="muted"></span><a id="lb-link" href="#">Open on Bluesky</a></div>
+    </div>
+  </dialog>
+  <script src="shapes.js"></script>
+  <script src="aircraft-types.js"></script>
+  <script src="airports.js"></script>
+  <script src="above.js"></script>
 </body>
 </html>

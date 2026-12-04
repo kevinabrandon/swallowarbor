@@ -1,0 +1,237 @@
+"use strict";
+// Above Swallow Arbor: the bot's Bluesky posts (@above.swallowarbor.com) read straight from Bluesky's public API in
+// the browser, no server of our own. The newest post's screenshot leads, the rest are a list; a click opens the
+// screenshot. Every 30 s the feed is checked again, and a post that is new since the last check flies its aircraft's
+// silhouette across the banner (shapes.js, tar1090's shapes; aircraft-types.js names the type).
+
+const ACTOR = "above.swallowarbor.com";
+const API = "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed";
+const TZ = "America/Los_Angeles";
+const POLL_MS = 30000;
+const CONSTANT_TAGS = new Set(["#AboveSwallowArbor", "#AboveTustin", "#ADSB", "#planespotting", "#avgeek", "#CentralCoast"]);
+const COMPASS = { N: 0, NNE: 22.5, NE: 45, ENE: 67.5, E: 90, ESE: 112.5, SE: 135, SSE: 157.5, S: 180, SSW: 202.5, SW: 225, WSW: 247.5, W: 270, WNW: 292.5, NW: 315, NNW: 337.5 };
+
+const $ = (id) => document.getElementById(id);
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+const fmtTime = new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" });
+const fmtDay = new Intl.DateTimeFormat("en-US", { timeZone: TZ, month: "short", day: "numeric" });
+const fmtKey = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" });
+function shortTime(d) { return fmtTime.format(d).replace(":00", "").replace(" ", "").toLowerCase(); }
+function ago(d) {
+  const s = (Date.now() - d) / 1000;
+  if (s < 90) return "just now";
+  if (s < 3600) return `${Math.round(s / 60)} min ago`;
+  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
+  return `${Math.round(s / 86400)} d ago`;
+}
+function when(d) { return fmtKey.format(d) === fmtKey.format(new Date()) ? shortTime(d) : `${fmtDay.format(d)}, ${shortTime(d)}`; }
+const place = (code) => AIRPORTS[code] || code;
+
+// ---- one post, taken apart ----------------------------------------------------------------------------------
+// "#QXE2249 SAN-SBP, Embraer ERJ-170-200 (long wing) (Horizon Air, 2017) : 0.5 mi away @ 3575 ft and 53.0° frm hrzn,
+//  heading N @ 243mi/h 23:25:09. #AfterHours #WelcomeHome #AboveSwallowArbor ..." (older posts lack the type part)
+const FACTS = /([\d.]+) mi away @ (\d+) ft and ([\d.]+)° frm hrzn, heading ([NSEW]{1,3}) @ (\d+)\s*mi\/h (\d\d:\d\d:\d\d)/;
+function parsePost(item) {
+  const post = item.post, r = post.record || {}, text = r.text || "";
+  const allTags = [...text.matchAll(/#[A-Za-z0-9_]+/g)].map((m) => m[0]);
+  const tags = allTags.slice(1).filter((t) => !CONSTANT_TAGS.has(t));
+  const body = text.replace(/(\s*#[A-Za-z0-9_]+)+\s*$/, "").trim();
+  const head = body.match(/^#(\S+)(?: ([A-Z0-9]{3,4}(?:-[A-Z0-9]{3,4})+))?(?:, (.*?) \(([^()]*)\))? : /)
+            || body.match(/^(Unidentified aircraft)()()() /);
+  const facts = body.match(FACTS) || [];
+  let operator = "", year = "";
+  if (head && head[4]) {
+    const oy = head[4].match(/^(.*?)(?:, (\d{4}))?$/);
+    operator = oy[1] === "?" ? "" : oy[1]; year = oy[2] || "";
+  }
+  const desc = head && head[3] && head[3] !== "?" ? head[3] : "";
+  const img = (post.embed && post.embed.images && post.embed.images[0]) || null;
+  const legs = head && head[2] ? head[2].split("-") : [];
+  return {
+    uri: post.uri, link: `https://bsky.app/profile/${ACTOR}/post/${post.uri.split("/").pop()}`,
+    at: new Date(r.createdAt || post.indexedAt), text,
+    flight: head ? head[1] : body.split(" ")[0].replace(/^#/, ""),
+    route: legs, routeWords: legs.length ? legs.map(place).join(" to ") : "",
+    desc, operator, year, tags,
+    dist: facts[1] || "", alt: facts[2] || "", el: facts[3] || "", heading: facts[4] || "", speed: facts[5] || "",
+    thumb: img ? img.thumb : "", full: img ? img.fullsize : "", alt_text: img ? img.alt || "" : "",
+    ratio: img && img.aspectRatio ? img.aspectRatio.width / img.aspectRatio.height : 1,
+  };
+}
+
+// ---- the silhouette: the type designator when the post names one, else the type's long name in tar1090's table ----
+const TYPE_NAMES = {};
+for (const [code, [name]] of Object.entries(AIRCRAFT_TYPES)) if (!(name.toUpperCase() in TYPE_NAMES)) TYPE_NAMES[name.toUpperCase()] = code;
+function markerFor(p) {
+  const d = (p.desc || "").trim();
+  let code = /^[A-Z0-9]{2,4}$/.test(d) && AIRCRAFT_TYPES[d] ? d : TYPE_NAMES[d.toUpperCase()] || "";
+  if (code) { const t = AIRCRAFT_TYPES[code]; return planeMarker("", code, t[1], t[2]); }
+  const s = d.toLowerCase();
+  if (/helicopter|ec-1|bell 2|bell 4|sikorsky|robinson|airbus helicopters|agusta|eurocopter/.test(s)) return ["helicopter", 1];
+  if (/747|a-?380|777|787|a-?330|a-?350|dc-10|md-11|767/.test(s)) return ["heavy_2e", 0.96];
+  if (/citation|gulfstream|challenger|global|learjet|falcon|phenom|hawker|legacy|praetor/.test(s)) return ["jet_swept", 0.96];
+  if (/king air|caravan|pc-12|metro|twin|baron|pilatus|tbm|kodiak/.test(s)) return ["twin_large", 0.96];
+  if (/cessna|cirrus|piper|bonanza|diamond|mooney|beech|grumman|american aa|rv-|skyhawk/.test(s)) return ["cessna", 1];
+  if (!d && /^[A-Z]{3}\d/.test(p.flight)) return ["airliner", 0.96];
+  return d ? ["airliner", 0.96] : ["cessna", 1];
+}
+function silhouette(p, height, fill, stroke, strokeWidth) {
+  const [name, scale] = markerFor(p);
+  return shapeSVG(name, height * scale, fill, stroke, strokeWidth);
+}
+
+// ---- rendering ------------------------------------------------------------------------------------------------
+function factsLine(p) {
+  const parts = [];
+  if (p.alt) parts.push(`${Number(p.alt).toLocaleString("en-US")} ft`);
+  if (p.speed) parts.push(`${p.speed} mph`);
+  if (p.heading) parts.push(`heading ${p.heading}`);
+  if (p.dist) parts.push(`${p.dist} mi away`);
+  if (p.el) parts.push(`${Math.round(Number(p.el))}° up`);
+  return parts.join(" · ");
+}
+// a post that names only the type designator (GLF6) gets the type table's name, its maker's shout lowered
+function typeName(d) {
+  if (!/^[A-Z0-9]{2,4}$/.test(d) || !AIRCRAFT_TYPES[d]) return d;
+  return AIRCRAFT_TYPES[d][0].replace(/\b([A-Z]{3,})\b/g, (w) => w[0] + w.slice(1).toLowerCase()) + ` (${d})`;
+}
+function whatLine(p) { return [typeName(p.desc), p.operator, p.year].filter(Boolean).join(" · "); }
+function headLine(p) {
+  const h = el("div", "head");
+  h.append(el("span", "flight", p.flight));
+  if (p.routeWords) h.append(el("span", "route", p.routeWords));
+  return h;
+}
+function tagChips(p) {
+  const t = el("div", "tags");
+  for (const tag of p.tags) t.append(el("span", "sa-chip", tag.slice(1).replace(/([a-z])([A-Z0-9])/g, "$1 $2")));
+  return t;
+}
+function whenLine(p) {
+  const w = el("div", "when");
+  const a = el("a", null, `${when(p.at)} (${ago(p.at)})`); a.href = p.link; a.title = "Open on Bluesky";
+  w.append(a);
+  return w;
+}
+
+let latest = null, posts = [], cursor = null;
+const seen = new Set();
+let primed = false;
+
+function renderLatest(p) {
+  const box = $("latest"); box.replaceChildren();
+  if (!p) { box.append(el("p", "muted", "Nothing posted yet.")); return; }
+  box.append(headLine(p));                                      // who it is above the picture, the rest below
+  if (p.full) {
+    const img = document.createElement("img"); img.className = "shot"; img.src = p.full; img.alt = p.alt_text || `${p.flight} over the house`;
+    img.addEventListener("click", () => openLightbox(p)); box.append(img);
+  }
+  if (whatLine(p)) box.append(el("div", "what", whatLine(p)));
+  if (factsLine(p)) box.append(el("div", "facts", factsLine(p)));
+  if (p.tags.length) box.append(tagChips(p));
+  box.append(whenLine(p));
+}
+function row(p, fresh) {
+  const li = el("li", fresh ? "fresh" : null); li.tabIndex = 0; li.setAttribute("role", "button");
+  if (p.thumb) { const img = document.createElement("img"); img.className = "thumb"; img.src = p.thumb; img.alt = ""; img.loading = "lazy"; li.append(img); }
+  else { const n = el("div", "nothumb"); n.innerHTML = silhouette(p, 40, "currentColor", "currentColor", 0.4); li.append(n); }
+  const body = el("div", "body");
+  body.append(headLine(p));
+  if (whatLine(p)) body.append(el("div", "what", whatLine(p)));
+  body.append(el("div", "facts", [factsLine(p), ...p.tags.map((t) => t.slice(1).replace(/([a-z])([A-Z0-9])/g, "$1 $2"))].filter(Boolean).join(" · ")));
+  li.append(body, el("div", "when", when(p.at)));
+  const open = () => openLightbox(p);
+  li.addEventListener("click", open);
+  li.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); open(); } });
+  return li;
+}
+function renderList(freshUris) {
+  const ol = $("feed"); ol.replaceChildren(...posts.slice(1).map((p) => row(p, freshUris && freshUris.has(p.uri))));
+  $("earlier-h").textContent = posts.length > 1 ? `Earlier (${posts.length - 1} more)` : "Earlier";
+  $("more-row").hidden = !cursor;
+}
+function openLightbox(p) {
+  const d = $("lb");
+  $("lb-img").src = p.full || p.thumb || ""; $("lb-img").alt = p.alt_text || ""; $("lb-img").hidden = !(p.full || p.thumb);
+  const t = $("lb-text"); t.replaceChildren(headLine(p));
+  if (whatLine(p)) t.append(el("div", "what", whatLine(p)));
+  if (factsLine(p)) t.append(el("div", "facts", factsLine(p)));
+  if (p.tags.length) t.append(tagChips(p));
+  $("lb-when").textContent = `${when(p.at)} (${ago(p.at)})`; $("lb-link").href = p.link;
+  if (d.showModal) d.showModal(); else d.setAttribute("open", "");
+}
+$("lb-close").addEventListener("click", () => $("lb").close());
+$("lb").addEventListener("click", (ev) => { if (ev.target === $("lb")) $("lb").close(); });
+
+// ---- the feed -------------------------------------------------------------------------------------------------
+async function fetchFeed(cur) {
+  const u = new URL(API); u.searchParams.set("actor", ACTOR); u.searchParams.set("limit", "50"); u.searchParams.set("filter", "posts_no_replies");
+  if (cur) u.searchParams.set("cursor", cur);
+  const r = await fetch(u, { cache: "no-store" });
+  if (!r.ok) throw new Error(`Bluesky answered ${r.status}`);
+  const j = await r.json();
+  return { posts: (j.feed || []).filter((f) => !f.reason && f.post.author.handle === ACTOR).map(parsePost), cursor: j.cursor || null };
+}
+async function refresh() {
+  try {
+    const got = await fetchFeed();
+    const fresh = new Set();
+    for (const p of got.posts) if (!seen.has(p.uri)) { seen.add(p.uri); if (primed) fresh.add(p.uri); }
+    // keep anything we had paged in beyond the first 50
+    const known = new Map(posts.map((p) => [p.uri, p]));
+    for (const p of got.posts) known.set(p.uri, p);
+    posts = [...known.values()].sort((a, b) => b.at - a.at);
+    if (!cursor) cursor = got.cursor;
+    renderLatest(posts[0]); renderList(fresh);
+    $("status").textContent = `Updated ${shortTime(new Date())} · checks Bluesky every 30 seconds · the receiver is readsb on a FlightAware Pro Stick`;
+    if (primed) { let delay = 0; for (const p of posts.filter((x) => fresh.has(x.uri)).reverse()) { setTimeout(() => flyPlane(p), delay); delay += 4000; } }
+    primed = true;
+  } catch (e) {
+    $("status").textContent = posts.length ? `Bluesky isn't answering (${e.message}); showing what was loaded.` : `Couldn't load the feed: ${e.message}`;
+    if (!posts.length) $("latest").replaceChildren(el("p", "muted", "Bluesky isn't answering right now."));
+  }
+}
+$("more").addEventListener("click", async () => {
+  if (!cursor) return;
+  $("more").disabled = true;
+  try {
+    const got = await fetchFeed(cursor);
+    for (const p of got.posts) { seen.add(p.uri); if (!posts.some((x) => x.uri === p.uri)) posts.push(p); }
+    posts.sort((a, b) => b.at - a.at); cursor = got.cursor; renderList();
+  } catch (e) { $("status").textContent = `Couldn't load more: ${e.message}`; }
+  $("more").disabled = false;
+});
+
+// ---- the flyover: the aircraft's silhouette crosses the banner the way the real one went ----------------------
+// eastbound tracks fly left to right, westbound right to left, northbound climb a little and southbound descend
+function flyPlane(p) {
+  const band = $("sky"); const r = band.getBoundingClientRect();
+  const t = p.track != null ? Number(p.track) : COMPASS[p.heading];
+  const rad = (isNaN(t) ? 90 : t) * Math.PI / 180, east = Math.sin(rad), north = Math.cos(rad);
+  const size = Math.max(64, Math.min(110, innerWidth / 12)), W = innerWidth;
+  const ltr = east >= -0.15;
+  const x0 = ltr ? -2 * size : W + size, x1 = ltr ? W + size : -2 * size;
+  const drift = -north * r.height * 0.45;
+  const y0 = r.top + r.height / 2 - drift / 2 - size / 2, y1 = y0 + drift;
+  const rot = Math.atan2(x1 - x0, -(y1 - y0)) * 180 / Math.PI;
+  const fly = el("div", "flyover"); fly.innerHTML = silhouette(p, size, "#fff", "#1d2333", 0.5);
+  const svg = fly.firstElementChild; fly.style.width = svg.getAttribute("width") + "px"; fly.style.height = svg.getAttribute("height") + "px";
+  document.body.append(fly);
+  const a = fly.animate([{ transform: `translate(${x0}px, ${y0}px) rotate(${rot}deg)`, opacity: 0 },
+                         { transform: `translate(${x0 + (x1 - x0) * 0.08}px, ${y0 + drift * 0.08}px) rotate(${rot}deg)`, opacity: 1, offset: 0.08 },
+                         { transform: `translate(${x0 + (x1 - x0) * 0.92}px, ${y0 + drift * 0.92}px) rotate(${rot}deg)`, opacity: 1, offset: 0.92 },
+                         { transform: `translate(${x1}px, ${y1}px) rotate(${rot}deg)`, opacity: 0 }],
+                        { duration: 7000, easing: "cubic-bezier(.3,.1,.7,.9)", fill: "forwards" });
+  a.onfinish = () => fly.remove();
+}
+// to try it: flyover(300, "Boeing 737-800") in the console, or ?flyover=300&type=B738 on the URL (a compass track, 0 north
+// and 90 east, and a type designator or name)
+window.flyover = (track, desc) => flyPlane({ track, desc: desc || "Boeing 737-800", flight: "DEMO" });
+const demo = new URLSearchParams(location.search);
+if (demo.has("flyover")) setTimeout(() => window.flyover(demo.get("flyover") || 300, demo.get("type") || ""), 1200);
+
+let timer = null;
+function start() { stop(); refresh(); timer = setInterval(refresh, POLL_MS); }
+function stop() { if (timer) clearInterval(timer); timer = null; }
+document.addEventListener("visibilitychange", () => (document.hidden ? stop() : start()));
+start();
