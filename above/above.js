@@ -334,11 +334,11 @@ function flyPlane(p) {
   const rad = (isNaN(t) ? 90 : t) * Math.PI / 180;
   const size = Math.max(64, Math.min(110, innerWidth / 12)), W = innerWidth;
   // a straight line along the real track (0° north is up, 90° east is left to right) through the middle of the band,
-  // from outside one edge to outside the other; speed is constant, so a vertical pass across a short band is quick
+  // from outside one edge of the screen to outside the other; speed is constant (the width in 7 s)
   const dx = Math.sin(rad), dy = -Math.cos(rad), m = 1.5 * size;
   const cx = innerWidth / 2, cy = r.top + r.height / 2;
   const span = (c, d, lo, hi) => d === 0 ? [-Infinity, Infinity] : [Math.min((lo - c) / d, (hi - c) / d), Math.max((lo - c) / d, (hi - c) / d)];
-  const [ax, bx] = span(cx, dx, -m, innerWidth + m), [ay, by] = span(cy, dy, r.top - m, r.bottom + m);
+  const [ax, bx] = span(cx, dx, -m, innerWidth + m), [ay, by] = span(cy, dy, -m, innerHeight + m);
   const sIn = Math.max(ax, ay), sOut = Math.min(bx, by);
   const x0 = cx + sIn * dx - size / 2, y0 = cy + sIn * dy - size / 2, x1 = cx + sOut * dx - size / 2, y1 = cy + sOut * dy - size / 2;
   const rot = (isNaN(t) ? 90 : t), duration = Math.max(2500, (sOut - sIn) / innerWidth * 7000);
