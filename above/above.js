@@ -17,6 +17,7 @@ const ACTOR = "above.swallowarbor.com";
 const API = "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed";
 const TZ = "America/Los_Angeles";
 const POLL_MS = 30000;
+const demo = new URLSearchParams(location.search);   // ?flyover=&type= tries the animation
 const FLY_WITHIN_MS = 120000;
 const CONSTANT_TAGS = new Set(["#AboveSwallowArbor", "#AboveTustin", "#ADSB", "#planespotting", "#avgeek", "#CentralCoast"]);
 const COMPASS = { N: 0, NNE: 22.5, NE: 45, ENE: 67.5, E: 90, ESE: 112.5, SE: 135, SSE: 157.5, S: 180, SSW: 202.5, SW: 225, WSW: 247.5, W: 270, WNW: 292.5, NW: 315, NNW: 337.5 };
@@ -305,6 +306,8 @@ async function refresh() {
     if (primed) {
       let delay = 0;
       for (const p of posts.filter((x) => fresh.has(x.uri) && Date.now() - x.at < FLY_WITHIN_MS).reverse()) { setTimeout(() => flyPlane(p), delay); delay += 4000; }
+    } else if (posts[0] && !demo.has("flyover")) {
+      setTimeout(() => flyPlane(posts[0]), 600);              // the first load flies the newest sighting, however old
     }
     primed = true;
   } catch (e) {
@@ -351,7 +354,6 @@ function flyPlane(p) {
 // to try it: flyover(300, "Boeing 737-800") in the console, or ?flyover=300&type=B738 on the URL (a compass track, 0 north
 // and 90 east, and a type designator or name)
 window.flyover = (track, desc) => flyPlane({ track, desc: desc || "Boeing 737-800", flight: "DEMO" });
-const demo = new URLSearchParams(location.search);
 if (demo.has("flyover")) setTimeout(() => window.flyover(demo.get("flyover") || 300, demo.get("type") || ""), 1200);
 
 let timer = null;
