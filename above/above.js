@@ -92,6 +92,16 @@ function markerFor(p) {
   if (!d && /^[A-Z]{3}\d/.test(p.flight)) return ["airliner", 0.96];
   return d ? ["airliner", 0.96] : ["cessna", 1];
 }
+// a spinning rotor laid over the helicopter silhouette in the flyover: tar1090 drew the blades into the fuselage's
+// outline, so a translucent disc hides those and four blades of our own turn above it, about the hub at (32, 32)
+// of the shape's 90-unit view box
+function rotorOverlay(name, widthPx, heightPx, fill, stroke) {
+  if (name !== "helicopter") return "";
+  const blade = (a) => `<path transform="rotate(${a})" d="M -1.6 0 L -1 -26 L 1 -26 L 1.6 0 Z" fill="${fill}" stroke="${stroke}" stroke-width="0.8" paint-order="stroke"/>`;
+  return `<svg class="rotor-svg" xmlns="http://www.w3.org/2000/svg" viewBox="-13 -13 90 90" width="${widthPx}" height="${heightPx}">`
+    + `<g transform="translate(32 32)"><circle r="27.5" fill="${fill}" opacity="0.5"/><g class="rotor">${blade(0)}${blade(90)}${blade(180)}${blade(270)}`
+    + `<circle r="2.4" fill="${fill}" stroke="${stroke}" stroke-width="0.8"/></g></g></svg>`;
+}
 function silhouette(p, height, fill, stroke, strokeWidth) {
   const [name, scale] = markerFor(p);
   return shapeSVG(name, height * scale, fill, stroke, strokeWidth);
@@ -344,6 +354,7 @@ function flyPlane(p) {
   const rot = (isNaN(t) ? 90 : t), duration = Math.max(2500, (sOut - sIn) / innerWidth * 7000);
   const at = (f) => `translate(${x0 + (x1 - x0) * f}px, ${y0 + (y1 - y0) * f}px) rotate(${rot}deg)`;
   const fly = el("div", "flyover"); fly.innerHTML = silhouette(p, size, "#fff", "#1d2333", 0.5);
+  fly.insertAdjacentHTML("beforeend", rotorOverlay(markerFor(p)[0], fly.firstElementChild.getAttribute("width"), fly.firstElementChild.getAttribute("height"), "#fff", "#1d2333"));
   const svg = fly.firstElementChild; fly.style.width = svg.getAttribute("width") + "px"; fly.style.height = svg.getAttribute("height") + "px";
   document.body.append(fly);
   const a = fly.animate([{ transform: at(0), opacity: 0 }, { transform: at(0.08), opacity: 1, offset: 0.08 },

@@ -18,7 +18,7 @@ reads the account's posts from Bluesky's public API in the browser (`app.bsky.fe
 open) and the screenshots come from Bluesky's CDN. The newest post's screenshot leads, with the flight, the route in
 words, the aircraft and the numbers taken from the post's text; the rest are a list, and a click on any opens its
 screenshot. It checks again every 30 seconds, and a post that is new since the last check flies the aircraft's
-silhouette across the banner, in a straight line along the heading the post reports (north is up); the first load flies the newest sighting whatever its age.
+silhouette across the banner, in a straight line along the heading the post reports (north is up); the first load flies the newest sighting whatever its age. A helicopter's rotor spins: a translucent disc with four turning blades laid over the silhouette, because tar1090 drew the blades into the outline.
 
 Photos of the airframes come from [planespotters.net](https://www.planespotters.net)'s public API, looked up from
 the browser the way tar1090 does it (by the registration or 24-bit address the bot writes into the screenshot's
