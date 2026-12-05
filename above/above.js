@@ -324,25 +324,28 @@ $("more").addEventListener("click", async () => {
 });
 
 // ---- the flyover: the aircraft's silhouette crosses the banner the way the real one went ----------------------
-// eastbound tracks fly left to right, westbound right to left, northbound climb a little and southbound descend
+// the silhouette crosses the band along the aircraft's real track: eastbound left to right, northbound straight up
 function flyPlane(p) {
   const band = $("sky"); const r = band.getBoundingClientRect();
   const t = p.track != null ? Number(p.track) : COMPASS[p.heading];
-  const rad = (isNaN(t) ? 90 : t) * Math.PI / 180, east = Math.sin(rad), north = Math.cos(rad);
+  const rad = (isNaN(t) ? 90 : t) * Math.PI / 180;
   const size = Math.max(64, Math.min(110, innerWidth / 12)), W = innerWidth;
-  const ltr = east >= -0.15;
-  const x0 = ltr ? -2 * size : W + size, x1 = ltr ? W + size : -2 * size;
-  const drift = -north * r.height * 0.45;
-  const y0 = r.top + r.height / 2 - drift / 2 - size / 2, y1 = y0 + drift;
-  const rot = Math.atan2(x1 - x0, -(y1 - y0)) * 180 / Math.PI;
+  // a straight line along the real track (0° north is up, 90° east is left to right) through the middle of the band,
+  // from outside one edge to outside the other; speed is constant, so a vertical pass across a short band is quick
+  const dx = Math.sin(rad), dy = -Math.cos(rad), m = 1.5 * size;
+  const cx = innerWidth / 2, cy = r.top + r.height / 2;
+  const span = (c, d, lo, hi) => d === 0 ? [-Infinity, Infinity] : [Math.min((lo - c) / d, (hi - c) / d), Math.max((lo - c) / d, (hi - c) / d)];
+  const [ax, bx] = span(cx, dx, -m, innerWidth + m), [ay, by] = span(cy, dy, r.top - m, r.bottom + m);
+  const sIn = Math.max(ax, ay), sOut = Math.min(bx, by);
+  const x0 = cx + sIn * dx - size / 2, y0 = cy + sIn * dy - size / 2, x1 = cx + sOut * dx - size / 2, y1 = cy + sOut * dy - size / 2;
+  const rot = (isNaN(t) ? 90 : t), duration = Math.max(2500, (sOut - sIn) / innerWidth * 7000);
+  const at = (f) => `translate(${x0 + (x1 - x0) * f}px, ${y0 + (y1 - y0) * f}px) rotate(${rot}deg)`;
   const fly = el("div", "flyover"); fly.innerHTML = silhouette(p, size, "#fff", "#1d2333", 0.5);
   const svg = fly.firstElementChild; fly.style.width = svg.getAttribute("width") + "px"; fly.style.height = svg.getAttribute("height") + "px";
   document.body.append(fly);
-  const a = fly.animate([{ transform: `translate(${x0}px, ${y0}px) rotate(${rot}deg)`, opacity: 0 },
-                         { transform: `translate(${x0 + (x1 - x0) * 0.08}px, ${y0 + drift * 0.08}px) rotate(${rot}deg)`, opacity: 1, offset: 0.08 },
-                         { transform: `translate(${x0 + (x1 - x0) * 0.92}px, ${y0 + drift * 0.92}px) rotate(${rot}deg)`, opacity: 1, offset: 0.92 },
-                         { transform: `translate(${x1}px, ${y1}px) rotate(${rot}deg)`, opacity: 0 }],
-                        { duration: 7000, easing: "cubic-bezier(.3,.1,.7,.9)", fill: "forwards" });
+  const a = fly.animate([{ transform: at(0), opacity: 0 }, { transform: at(0.08), opacity: 1, offset: 0.08 },
+                         { transform: at(0.92), opacity: 1, offset: 0.92 }, { transform: at(1), opacity: 0 }],
+                        { duration, easing: "cubic-bezier(.3,.1,.7,.9)", fill: "forwards" });
   a.onfinish = () => fly.remove();
 }
 // to try it: flyover(300, "Boeing 737-800") in the console, or ?flyover=300&type=B738 on the URL (a compass track, 0 north
