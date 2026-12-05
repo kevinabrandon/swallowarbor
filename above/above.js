@@ -17,6 +17,7 @@ const ACTOR = "above.swallowarbor.com";
 const API = "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed";
 const TZ = "America/Los_Angeles";
 const POLL_MS = 30000;
+const FLY_WITHIN_MS = 120000;
 const CONSTANT_TAGS = new Set(["#AboveSwallowArbor", "#AboveTustin", "#ADSB", "#planespotting", "#avgeek", "#CentralCoast"]);
 const COMPASS = { N: 0, NNE: 22.5, NE: 45, ENE: 67.5, E: 90, ESE: 112.5, SE: 135, SSE: 157.5, S: 180, SSW: 202.5, SW: 225, WSW: 247.5, W: 270, WNW: 292.5, NW: 315, NNW: 337.5 };
 
@@ -299,7 +300,12 @@ async function refresh() {
     if (!cursor) cursor = got.cursor;
     renderLatest(posts[0]); renderList(fresh);
     $("status").textContent = `Updated ${shortTime(new Date())} · checks Bluesky every 30 seconds · aircraft photos from planespotters.net · the receiver is readsb on a FlightAware Pro Stick`;
-    if (primed) { let delay = 0; for (const p of posts.filter((x) => fresh.has(x.uri)).reverse()) { setTimeout(() => flyPlane(p), delay); delay += 4000; } }
+    // only a post from the last two minutes flies: a tab coming back from the background finds everything it missed
+    // "new", and those have long gone by (Perch applies the same two minutes)
+    if (primed) {
+      let delay = 0;
+      for (const p of posts.filter((x) => fresh.has(x.uri) && Date.now() - x.at < FLY_WITHIN_MS).reverse()) { setTimeout(() => flyPlane(p), delay); delay += 4000; }
+    }
     primed = true;
   } catch (e) {
     $("status").textContent = posts.length ? `Bluesky isn't answering (${e.message}); showing what was loaded.` : `Couldn't load the feed: ${e.message}`;
