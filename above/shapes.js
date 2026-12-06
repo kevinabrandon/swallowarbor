@@ -1276,7 +1276,24 @@ function planeMarker(category, typeDesignator, typeDescription, wtc) {
 }
 
 // tar1090's svgShapeToSVG, with the drawing's height given in px (its width follows the shape's proportions).
-function shapeSVG(name, heightPx, fillColor, strokeColor, strokeWidth) {
+// tar1090 painted the rotor blades into most rotorcraft outlines. For the flyover they are cut away with a mask (a dark bar
+// along each blade, from just outside the cabin to the tip) and the spinning rotor goes on top. Hub and blade angles (0 up,
+// clockwise), inner and outer radius and bar width are fractions of the shape's box. The Chinook's blades are paths of
+// their own, so those are dropped instead.
+const PAINTED_BLADES = {
+  helicopter: { hub: [.497, .481], angles: [44, 135, 224, 315], inner: .09, reach: .38, width: .06 },
+  apache: { hub: [.489, .412], angles: [46, 141, 226, 312], inner: .09, reach: .35, width: .045 },
+  blackhawk: { hub: [.49, .4], angles: [42, 138, 225, 320], inner: .09, reach: .47, width: .09 },
+  puma: { hub: [.489, .279], angles: [44, 135, 224, 315], inner: .09, reach: .43, width: .06 },
+  dauphin: { hub: [.484, .317], angles: [45, 133, 225, 313], inner: .09, reach: .45, width: .05 },
+  gazelle: { hub: [.55, .43], angles: [43, 154, 270], inner: .07, reach: .42, width: .1 },
+  tiger: { hub: [.517, .374], angles: [63, 152, 243, 326], inner: .09, reach: .47, width: .075 },
+  mil24: { hub: [.499, .431], angles: [47, 120, 191, 263, 335], inner: .09, reach: .44, width: .045 },
+  gyrocopter: { hub: [.5, .47], angles: [130, 310], inner: .06, reach: .6, width: .1 },
+  v22_slow: { hub: [.25, .45], angles: [330, 210], inner: .04, reach: .27, width: .06, also: { hub: [.75, .45], angles: [30, 150] } },
+  chinook: { drop: [1, 2] },
+};
+function shapeSVG(name, heightPx, fillColor, strokeColor, strokeWidth, debladed) {
     const shape = shapes[name] || shapes.unknown;
     const he = heightPx, wi = heightPx * shape.w / shape.h;
     strokeWidth = (strokeWidth || 0) * (shape.strokeScale || 1);
@@ -1284,9 +1301,23 @@ function shapeSVG(name, heightPx, fillColor, strokeColor, strokeWidth) {
         return shape.svg.replace("fillColor", fillColor).replace("strokeColor", strokeColor).replace("strokeWidth", strokeWidth)
             .replace("SIZE", `width="${wi}px" height="${he}px"`);
     }
-    let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${shape.viewBox}" ${shape.noAspect ? 'preserveAspectRatio="none" ' : ""}width="${wi}" height="${he}">`
-        + `<g${shape.transform ? ` transform="${shape.transform}"` : ""}>`;
-    for (const d of [].concat(shape.path || [])) {
+    const cut = debladed ? PAINTED_BLADES[name] : null;
+    let defs = "", maskAttr = "";
+    if (cut && cut.angles) {
+        const [x0, y0, vw, vh] = shape.viewBox.split(/[ ,]+/).map(Number);
+        let bars = "";
+        for (const b of [cut, ...(cut.also ? [{ ...cut, ...cut.also }] : [])]) {
+            const cx = x0 + b.hub[0] * vw, cy = y0 + b.hub[1] * vh;
+            for (const a of b.angles) bars += `<rect x="${-b.width * vh / 2}" y="${-b.reach * vh}" width="${b.width * vh}" height="${(b.reach - b.inner) * vh}" transform="translate(${cx} ${cy}) rotate(${a})" fill="#000"/>`;
+        }
+        const id = `cut-${name}-${Math.random().toString(36).slice(2, 8)}`;
+        defs = `<defs><mask id="${id}" maskUnits="userSpaceOnUse" x="${x0}" y="${y0}" width="${vw}" height="${vh}"><rect x="${x0}" y="${y0}" width="${vw}" height="${vh}" fill="#fff"/>${bars}</mask></defs>`;
+        maskAttr = ` mask="url(#${id})"`;
+    }
+    let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${shape.viewBox}" ${shape.noAspect ? 'preserveAspectRatio="none" ' : ""}width="${wi}" height="${he}">${defs}`
+        + `<g${maskAttr}${shape.transform ? ` transform="${shape.transform}"` : ""}>`;
+    const paths = [].concat(shape.path || []).filter((_, i) => !(cut && cut.drop && cut.drop.includes(i)));
+    for (const d of paths) {
         svg += `<path paint-order="stroke" fill="${fillColor}" stroke="${strokeColor}" stroke-width="${2 * strokeWidth}" d="${d}"/>`;
     }
     const accentWidth = 0.6 * (shape.accentMult ? shape.accentMult * strokeWidth : strokeWidth);
@@ -1298,10 +1329,10 @@ function shapeSVG(name, heightPx, fillColor, strokeColor, strokeWidth) {
 // the rotors to lay over a silhouette, as fractions of its box: centre x and y, radius (of the box's height) and blade count.
 // tar1090 drew the blades into the outlines, so a translucent disc hides them and these turn on top.
 const ROTORS = {
-  helicopter: [[.5, .5, .29, 4]], v22_slow: [[.25, .45, .2, 3], [.75, .45, .2, 3]], v22_fast: [[.25, .45, .2, 3], [.75, .45, .2, 3]],
+  helicopter: [[.497, .481, .3, 4]], v22_slow: [[.25, .45, .2, 3], [.75, .45, .2, 3]], v22_fast: [[.25, .45, .2, 3], [.75, .45, .2, 3]],
   chinook: [[.5, .3, .27, 3], [.5, .72, .27, 3]],
-  apache: [[.5, .42, .32, 4]], blackhawk: [[.5, .4, .36, 4]], puma: [[.5, .38, .35, 4]], dauphin: [[.5, .33, .33, 4]],
-  gazelle: [[.5, .38, .35, 3]], tiger: [[.5, .4, .34, 4]], mil24: [[.5, .42, .34, 5]], gyrocopter: [[.5, .45, .42, 2]],
+  apache: [[.489, .412, .32, 4]], blackhawk: [[.49, .4, .4, 4]], puma: [[.489, .279, .37, 4]], dauphin: [[.484, .317, .4, 4]],
+  gazelle: [[.55, .43, .4, 3]], tiger: [[.517, .374, .4, 4]], mil24: [[.499, .431, .38, 5]], gyrocopter: [[.5, .47, .5, 2]],
 };
 function rotorOverlay(name, widthPx, heightPx, fill, stroke) {
   const rotors = ROTORS[name]; if (!rotors) return "";
@@ -1309,7 +1340,7 @@ function rotorOverlay(name, widthPx, heightPx, fill, stroke) {
   const one = ([x, y, r, n]) => {
     const R = r * H, blades = Array.from({ length: n }, (_, i) =>
       `<path transform="rotate(${360 * i / n})" d="M ${-.06 * R} 0 L ${-.035 * R} ${-R} L ${.035 * R} ${-R} L ${.06 * R} 0 Z" fill="${fill}" stroke="${stroke}" stroke-width="0.8" paint-order="stroke"/>`).join("");
-    return `<g transform="translate(${x * W} ${y * H})"><circle r="${R * 1.06}" fill="${fill}" opacity="0.5"/><g class="rotor">${blades}`
+    return `<g transform="translate(${x * W} ${y * H})"><circle r="${R * 1.06}" fill="${fill}" opacity="0.22"/><g class="rotor">${blades}`
       + `<circle r="${.09 * R}" fill="${fill}" stroke="${stroke}" stroke-width="0.8"/></g></g>`;
   };
   return `<svg class="rotor-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${rotors.map(one).join("")}</svg>`;
@@ -1345,7 +1376,7 @@ function engineTrails(name, desc) {
 // the flyover's markup for one shape: a trail behind each engine, the silhouette, and spinning rotors on top. The
 // pages fly this across the screen; shapes.html shows one of each, held still.
 function flyoverHTML(name, scale, heightPx, desc, fill, stroke) {
-  const svg = shapeSVG(name, heightPx * scale, fill, stroke, 0.5);
+  const svg = shapeSVG(name, heightPx * scale, fill, stroke, 0.5, true);
   const w = /width="([\d.]+)/.exec(svg)[1], h = /height="([\d.]+)/.exec(svg)[1];
   return engineTrails(name, desc) + svg + rotorOverlay(name, w, h, fill, stroke);
 }
