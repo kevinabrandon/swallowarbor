@@ -92,15 +92,22 @@ function markerFor(p) {
   if (!d && /^[A-Z]{3}\d/.test(p.flight)) return ["airliner", 0.96];
   return d ? ["airliner", 0.96] : ["cessna", 1];
 }
-// a spinning rotor laid over the helicopter silhouette in the flyover: tar1090 drew the blades into the fuselage's
-// outline, so a translucent disc hides those and four blades of our own turn above it, about the hub at (32, 32)
-// of the shape's 90-unit view box
+// the rotors to lay over a silhouette, as fractions of its box: centre x and y, radius (of the box's height) and blade count.
+// tar1090 drew the blades into the outlines, so a translucent disc hides them and these turn on top.
+const ROTORS = {
+  helicopter: [[.5, .5, .29, 4]], v22_slow: [[.25, .45, .2, 3], [.75, .45, .2, 3]], v22_fast: [[.25, .45, .2, 3], [.75, .45, .2, 3]],
+  chinook: [[.5, .3, .27, 3], [.5, .72, .27, 3]],
+};
 function rotorOverlay(name, widthPx, heightPx, fill, stroke) {
-  if (name !== "helicopter") return "";
-  const blade = (a) => `<path transform="rotate(${a})" d="M -1.6 0 L -1 -26 L 1 -26 L 1.6 0 Z" fill="${fill}" stroke="${stroke}" stroke-width="0.8" paint-order="stroke"/>`;
-  return `<svg class="rotor-svg" xmlns="http://www.w3.org/2000/svg" viewBox="-13 -13 90 90" width="${widthPx}" height="${heightPx}">`
-    + `<g transform="translate(32 32)"><circle r="27.5" fill="${fill}" opacity="0.5"/><g class="rotor">${blade(0)}${blade(90)}${blade(180)}${blade(270)}`
-    + `<circle r="2.4" fill="${fill}" stroke="${stroke}" stroke-width="0.8"/></g></g></svg>`;
+  const rotors = ROTORS[name]; if (!rotors) return "";
+  const W = +widthPx, H = +heightPx;
+  const one = ([x, y, r, n]) => {
+    const R = r * H, blades = Array.from({ length: n }, (_, i) =>
+      `<path transform="rotate(${360 * i / n})" d="M ${-.06 * R} 0 L ${-.035 * R} ${-R} L ${.035 * R} ${-R} L ${.06 * R} 0 Z" fill="${fill}" stroke="${stroke}" stroke-width="0.8" paint-order="stroke"/>`).join("");
+    return `<g transform="translate(${x * W} ${y * H})"><circle r="${R * 1.06}" fill="${fill}" opacity="0.5"/><g class="rotor">${blades}`
+      + `<circle r="${.09 * R}" fill="${fill}" stroke="${stroke}" stroke-width="0.8"/></g></g>`;
+  };
+  return `<svg class="rotor-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${rotors.map(one).join("")}</svg>`;
 }
 // where each silhouette's engines sit, as fractions of its box (x from the left, y from the top); a trail hangs from
 // each. Shapes not listed get trails from the engine count in the type description (L2J: two), else one from the tail.
