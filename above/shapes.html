@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Flyover shapes</title>
+<style>
+  /* every silhouette the flyover can draw, held still with its trails and rotors while the sky drifts past behind it */
+  body { margin: 0; background: #161925; color: #e8e6e1; font: 15px/1.4 system-ui, sans-serif; padding: 24px; }
+  h1 { font-size: 22px; margin: 0 0 4px; } p { margin: 0 0 20px; color: #a9adb8; max-width: 70ch; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+  .cell { background: #1d2333; border-radius: 10px; padding: 12px; display: grid; grid-template-columns: 130px 1fr; gap: 12px; align-items: center; }
+  .sky { height: 230px; border-radius: 8px; overflow: hidden; position: relative; display: grid; place-items: center;
+    background: linear-gradient(to bottom, #d7773b, #e8a25c 55%, #9a5a3c); }
+  .sky::before { content: ""; position: absolute; inset: -100% 0 0 0; opacity: .25;
+    background: repeating-linear-gradient(to bottom, transparent 0 34px, #fff 34px 40px, transparent 40px 90px); animation: drift 2.4s linear infinite; }
+  @keyframes drift { to { transform: translateY(50%); } }
+  .flyover { position: relative; color: #fff; filter: drop-shadow(0 2px 6px rgba(20, 24, 40, .45)); }
+  .flyover svg { display: block; }
+  .flyover .rotor-svg { position: absolute; left: 0; top: 0; }
+  .flyover .rotor { animation: rotor-spin 0.4s linear infinite; }
+  @keyframes rotor-spin { to { transform: rotate(360deg); } }
+  .flyover .trail { position: absolute; width: 5px; height: 260%; border-radius: 3px;
+    background: linear-gradient(to bottom, rgba(255, 255, 255, .75), rgba(255, 255, 255, 0)); }
+  .meta b { font-size: 17px; display: block; } .meta div { color: #a9adb8; font-size: 13px; margin-top: 4px; overflow-wrap: anywhere; }
+  .meta .n { color: #e8e6e1; }
+  .sky.ground { background: #2a2f3d; }
+</style>
+</head>
+<body>
+<h1>Flyover shapes</h1>
+<p>Every silhouette tar1090 draws, with the trails and rotors the flyover adds, held still as if the sky were moving past. "Trails" says where they come from: placed by hand for that shape, or one per engine from the type description (L2J: two jets). Open <code>/kiosk?flyover=90&amp;type=NAME</code> with any of these names, or a type designator, to fly one.</p>
+<div id="grid" class="grid"></div>
+<script src="shapes.js"></script>
+<script src="aircraft-types.js"></script>
+<script>
+  // the flyover gets the description from the type table (B738: L2J), so the trails here follow the shape's first listed type
+  const TYPES = typeof AIRCRAFT_TYPES === "object" ? AIRCRAFT_TYPES : {};
+  const byShape = {};
+  for (const [t, [name]] of Object.entries(TypeDesignatorIcons)) (byShape[t.length <= 4 ? name : name] ||= { types: [], descs: [] }).types.push(t);
+  for (const [d, [name]] of Object.entries(TypeDescriptionIcons)) (byShape[name] ||= { types: [], descs: [] }).descs.push(d);
+  for (const [c, [name]] of Object.entries(CategoryIcons)) (byShape[name] ||= { types: [], descs: [] }).descs.push("category " + c);
+  const grid = document.getElementById("grid");
+  for (const name of Object.keys(shapes)) {
+    const use = byShape[name] || { types: [], descs: [] };
+    const typed = use.types.find((t) => TYPES[t]);
+    const desc = typed ? TYPES[typed][1] : (use.descs.find((d) => /^[A-Z]\d[A-Z-]/.test(d)) || "").slice(0, 3);
+    const trails = ENGINES[name] ? ENGINES[name].length : (BY_COUNT[desc.charAt(1)] || [[.5, .92]]).length;
+    const how = ENGINES[name] ? "placed" : desc ? `from ${desc}${typed ? " for " + typed : ""}` : "no description known, so one";
+    const rotors = (ROTORS[name] || []).length;
+    const cell = document.createElement("div"); cell.className = "cell";
+    const sky = document.createElement("div"); sky.className = "sky" + (name.startsWith("ground_") ? " ground" : "");
+    const fly = document.createElement("div"); fly.className = "flyover"; fly.innerHTML = flyoverHTML(name, 1, 88, desc, "#fff", "#1d2333");
+    sky.append(fly);
+    const meta = document.createElement("div"); meta.className = "meta";
+    meta.innerHTML = `<b>${name}</b>`
+      + `<div><span class="n">${trails ? trails + (trails === 1 ? " trail" : " trails") : "no trail"}</span> (${how})`
+      + (rotors ? ` · <span class="n">${rotors} spinning rotor${rotors > 1 ? "s" : ""}</span>` : "") + `</div>`
+      + (use.types.length ? `<div>Types: ${use.types.slice(0, 14).map((t) => TYPES[t] && TYPES[t][0] ? `<span title="${TYPES[t][0]}">${t}</span>` : t).join(", ")}${use.types.length > 14 ? ` and ${use.types.length - 14} more` : ""}</div>` : "")
+      + (typed && TYPES[typed][0] ? `<div>${typed}: ${TYPES[typed][0]}</div>` : "")
+      + (use.descs.length ? `<div>Descriptions: ${use.descs.join(", ")}</div>` : "")
+      + (!use.types.length && !use.descs.length ? `<div>Nothing maps here; picked only by name</div>` : "");
+    cell.append(sky, meta); grid.append(cell);
+  }
+</script>
+</body>
+</html>

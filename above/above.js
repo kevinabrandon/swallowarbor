@@ -81,6 +81,7 @@ const TYPE_NAMES = {};
 for (const [code, [name]] of Object.entries(AIRCRAFT_TYPES)) if (!(name.toUpperCase() in TYPE_NAMES)) TYPE_NAMES[name.toUpperCase()] = code;
 function markerFor(p) {
   const d = (p.desc || "").trim();
+  if (p.flight === "DEMO" && shapes[d.toLowerCase()]) return [d.toLowerCase(), 1];   // the demo may name a shape outright: glider, chinook
   let code = /^[A-Z0-9]{2,4}$/.test(d) && AIRCRAFT_TYPES[d] ? d : TYPE_NAMES[d.toUpperCase()] || "";
   if (code) { const t = AIRCRAFT_TYPES[code]; return planeMarker("", code, t[1], t[2]); }
   const s = d.toLowerCase();
@@ -91,44 +92,6 @@ function markerFor(p) {
   if (/cessna|cirrus|piper|bonanza|diamond|mooney|beech|grumman|american aa|rv-|skyhawk/.test(s)) return ["cessna", 1];
   if (!d && /^[A-Z]{3}\d/.test(p.flight)) return ["airliner", 0.96];
   return d ? ["airliner", 0.96] : ["cessna", 1];
-}
-// the rotors to lay over a silhouette, as fractions of its box: centre x and y, radius (of the box's height) and blade count.
-// tar1090 drew the blades into the outlines, so a translucent disc hides them and these turn on top.
-const ROTORS = {
-  helicopter: [[.5, .5, .29, 4]], v22_slow: [[.25, .45, .2, 3], [.75, .45, .2, 3]], v22_fast: [[.25, .45, .2, 3], [.75, .45, .2, 3]],
-  chinook: [[.5, .3, .27, 3], [.5, .72, .27, 3]],
-};
-function rotorOverlay(name, widthPx, heightPx, fill, stroke) {
-  const rotors = ROTORS[name]; if (!rotors) return "";
-  const W = +widthPx, H = +heightPx;
-  const one = ([x, y, r, n]) => {
-    const R = r * H, blades = Array.from({ length: n }, (_, i) =>
-      `<path transform="rotate(${360 * i / n})" d="M ${-.06 * R} 0 L ${-.035 * R} ${-R} L ${.035 * R} ${-R} L ${.06 * R} 0 Z" fill="${fill}" stroke="${stroke}" stroke-width="0.8" paint-order="stroke"/>`).join("");
-    return `<g transform="translate(${x * W} ${y * H})"><circle r="${R * 1.06}" fill="${fill}" opacity="0.5"/><g class="rotor">${blades}`
-      + `<circle r="${.09 * R}" fill="${fill}" stroke="${stroke}" stroke-width="0.8"/></g></g>`;
-  };
-  return `<svg class="rotor-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${rotors.map(one).join("")}</svg>`;
-}
-// where each silhouette's engines sit, as fractions of its box (x from the left, y from the top); a trail hangs from
-// each. Shapes not listed get trails from the engine count in the type description (L2J: two), else one from the tail.
-const ENGINES = {
-  airliner: [[.37, .48], [.63, .48]], b737: [[.33, .5], [.67, .5]], b738: [[.33, .5], [.67, .5]], b739: [[.33, .5], [.67, .5]],
-  e737: [[.33, .5], [.67, .5]], p8: [[.33, .5], [.67, .5]], a319: [[.35, .5], [.65, .5]], a320: [[.35, .5], [.65, .5]], a321: [[.35, .5], [.65, .5]],
-  heavy_2e: [[.35, .53], [.65, .53]], a332: [[.35, .53], [.65, .53]], a359: [[.35, .53], [.65, .53]], e390: [[.34, .58], [.66, .58]],
-  heavy_4e: [[.22, .62], [.37, .55], [.63, .55], [.78, .62]], a380: [[.2, .6], [.37, .53], [.63, .53], [.8, .6]],
-  b707: [[.17, .62], [.35, .55], [.65, .55], [.83, .62]], md11: [[.35, .6], [.65, .6], [.5, .82]],
-  jet_swept: [[.3, .62], [.7, .62]], jet_nonswept: [[.33, .6], [.67, .6]],
-  twin_small: [[.32, .5], [.68, .5]], twin_large: [[.33, .5], [.67, .5]], c130: [[.25, .5], [.4, .5], [.6, .5], [.75, .5]],
-  c17: [[.27, .46], [.4, .42], [.6, .42], [.73, .46]], c5: [[.22, .47], [.38, .4], [.62, .4], [.78, .47]], a400: [[.3, .38], [.4, .38], [.6, .38], [.7, .38]],
-  b52: [[.22, .5], [.33, .45], [.67, .45], [.78, .5]], p3_orion: [[.28, .3], [.4, .3], [.6, .3], [.72, .3]], lancaster: [[.3, .45], [.4, .45], [.6, .45], [.7, .45]],
-  e3awacs: [[.32, .55], [.4, .55], [.6, .55], [.68, .55]],
-  helicopter: [], chinook: [], apache: [], blackhawk: [], puma: [], tiger: [], mil24: [], dauphin: [], gazelle: [], gyrocopter: [],
-  v22_slow: [], v22_fast: [], balloon: [], blimp: [], glider: [], para: [],
-};
-const BY_COUNT = { 2: [[.35, .55], [.65, .55]], 3: [[.35, .6], [.65, .6], [.5, .85]], 4: [[.2, .62], [.37, .55], [.63, .55], [.8, .62]] };
-function engineTrails(name, desc) {
-  const pts = ENGINES[name] || BY_COUNT[(desc || "").charAt(1)] || [[.5, .92]];
-  return pts.map(([x, y]) => `<i class="trail" style="left:calc(${x * 100}% - 2.5px);top:${y * 100}%"></i>`).join("");
 }
 // the type description (L2J and the like) for the post's aircraft, when tar1090's table knows the type
 function typeDescFor(p) {
@@ -387,10 +350,8 @@ function flyPlane(p) {
   const x0 = cx + sIn * dx - size / 2, y0 = cy + sIn * dy - size / 2, x1 = cx + sOut * dx - size / 2, y1 = cy + sOut * dy - size / 2;
   const rot = (isNaN(t) ? 90 : t), duration = Math.max(2500, (sOut - sIn) / innerWidth * 7000);
   const at = (f) => `translate(${x0 + (x1 - x0) * f}px, ${y0 + (y1 - y0) * f}px) rotate(${rot}deg)`;
-  const shape = markerFor(p)[0];
-  const fly = el("div", "flyover"); fly.innerHTML = engineTrails(shape, typeDescFor(p)) + silhouette(p, size, "#fff", "#1d2333", 0.5);
-  const pic = fly.querySelector("svg");
-  fly.insertAdjacentHTML("beforeend", rotorOverlay(shape, pic.getAttribute("width"), pic.getAttribute("height"), "#fff", "#1d2333"));
+  const [shape, scale] = markerFor(p);
+  const fly = el("div", "flyover"); fly.innerHTML = flyoverHTML(shape, scale, size, typeDescFor(p), "#fff", "#1d2333");
   const svg = fly.firstElementChild; fly.style.width = svg.getAttribute("width") + "px"; fly.style.height = svg.getAttribute("height") + "px";
   document.body.append(fly);
   const a = fly.animate([{ transform: at(0), opacity: 0 }, { transform: at(0.08), opacity: 1, offset: 0.08 },
@@ -399,7 +360,7 @@ function flyPlane(p) {
   a.onfinish = () => fly.remove();
 }
 // to try it: flyover(300, "Boeing 737-800") in the console, or ?flyover=300&type=B738 on the URL (a compass track, 0 north
-// and 90 east, and a type designator or name)
+// and 90 east, and a type designator or name, or one of the shape names in shapes.js such as glider or chinook)
 window.flyover = (track, desc) => flyPlane({ track, desc: desc || "Boeing 737-800", flight: "DEMO" });
 if (demo.has("flyover")) setTimeout(() => window.flyover(demo.get("flyover") || 300, demo.get("type") || ""), 1200);
 

@@ -31,8 +31,11 @@ week (a day when there is no photo), run two at a time, and only for rows that h
 
 - `above/shapes.js`: the silhouettes and the type-to-shape tables from
   [tar1090](https://github.com/wiedehopf/tar1090)'s `markers.js` (GPL-2.0, Matthias Wirth and contributors, after
-  FlightAware's dump1090; the A320 and 737 shapes by pimlie), with two small functions of ours at the end. Generated,
-  not hand-edited: the generator lives in the private perch repo (`tools/make_shapes.py`). That file stays GPL-2.0.
+  FlightAware's dump1090; the A320 and 737 shapes by pimlie), with our own tail: the shape chooser, the SVG builder, the
+  tables of where each shape's engines and rotors sit, and the flyover's markup. Generated, not hand-edited: the
+  generator lives in the private perch repo (`tools/make_shapes.py`). That file stays GPL-2.0.
+- `above/shapes.html`: the gallery, every shape held still with its trails and rotors, and the types that map to it.
+  The flyover demo takes a shape name as well as a designator: `?flyover=90&type=chinook`.
 - `above/aircraft-types.js`: ICAO type designator to name, description and wake category, tar1090-db's table, used to
   match a post's aircraft name to a shape.
 - `above/airports.js`: IATA code to place ("San Luis Obispo, CA"), from [OurAirports](https://ourairports.com/data/),
