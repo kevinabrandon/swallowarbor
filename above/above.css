@@ -76,15 +76,15 @@ dialog.lb .lb-row { display: flex; justify-content: space-between; gap: 12px; fo
 dialog.lb .lb-close { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; border-radius: 50%; border: 0; background: rgba(22, 25, 37, .75); color: var(--ink);
   font-size: 22px; line-height: 1; cursor: pointer; }
 
-/* the flyover: a silhouette of the aircraft crossing the banner when a new sighting is posted, contrail behind */
+/* the flyover: a silhouette of the aircraft crossing the banner when a new sighting is posted, a trail behind each engine */
 .flyover { position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; color: #fff; will-change: transform;
   filter: drop-shadow(0 2px 6px rgba(20, 24, 40, .45)); }
 .flyover svg { display: block; }
 .flyover .rotor-svg { position: absolute; left: 0; top: 0; }
 .flyover .rotor { animation: rotor-spin 0.4s linear infinite; }
 @keyframes rotor-spin { to { transform: rotate(360deg); } }
-.flyover::before { content: ""; position: absolute; left: calc(50% - 3px); top: 92%; width: 6px; height: 260%;
-  border-radius: 3px; background: linear-gradient(to bottom, rgba(255, 255, 255, .75), rgba(255, 255, 255, 0)); }
+.flyover .trail { position: absolute; width: 5px; height: 260%; border-radius: 3px;
+  background: linear-gradient(to bottom, rgba(255, 255, 255, .75), rgba(255, 255, 255, 0)); }
 
 @media (max-width: 600px) {
   .hero .hero-row { gap: 12px; }
