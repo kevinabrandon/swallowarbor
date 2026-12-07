@@ -1280,7 +1280,7 @@ function planeMarker(category, typeDesignator, typeDescription, wtc) {
 // along each blade, from just outside the cabin to the tip) and the spinning rotor goes on top. Hub and blade angles (0 up,
 // clockwise), inner and outer radius and bar width are fractions of the shape's box; the bar widens toward the tip,
 // except the `narrow` angles, blades drawn almost along the tail boom, which get a thin straight bar so the boom survives.
-// An entry may be [angle, inner] where a blade leaves the cabin farther out than the others. The Chinook's blades are paths of
+// An entry may be [angle, inner] or [angle, inner, reach] where a blade leaves the cabin farther out, or ends sooner, than the others. The Chinook's blades are paths of
 // their own, so those are dropped instead.
 const PAINTED_BLADES = {
   helicopter: { hub: [.495, .5], angles: [47, 130, 225, 312], inner: .07, reach: .38, width: .07 },
@@ -1291,8 +1291,8 @@ const PAINTED_BLADES = {
   gazelle: { hub: [.535, .415], angles: [29, 155, 274], inner: .06, reach: .49, width: .07 },
   tiger: { hub: [.515, .395], angles: [63, 155, 246, 329], inner: .06, reach: .47, width: .07 },
   mil24: { hub: [.475, .415], angles: [55, 118, 263, 336], narrow: [189], inner: .08, reach: .47, width: .07 },
-  s61: { hub: [.52, .4], angles: [[56, .13], [120, .1], [283, .07], [332, .17]], narrow: [[189, .21]], inner: .08, reach: .5, width: .07 },
-  gyrocopter: { hub: [.485, .505], angles: [122, 303], inner: .06, reach: .56, width: .07 },
+  s61: { hub: [.51, .42], angles: [[50, .14], [124, .18], [262, .09], [336, .16]], narrow: [[191, .22, .44]], inner: .08, reach: .5, width: .07 },
+  gyrocopter: { hub: [.485, .505], angles: [122, 303], inner: .11, reach: .56, width: .07 },
   v22_slow: { hub: [.26, .46], angles: [30, 167], narrow: [270], inner: .02, reach: .25, width: .1, also: { hub: [.745, .46], angles: [327, 192], narrow: [90] } },
   chinook: { drop: [1, 2] },
 };
@@ -1313,9 +1313,9 @@ function shapeSVG(name, heightPx, fillColor, strokeColor, strokeWidth, debladed)
             const cx = x0 + b.hub[0] * vw, cy = y0 + b.hub[1] * vh;
             // a wedge: as wide as the blade at the cabin, two and a half times that at the tip, so a degree or two of error still cuts clean
             const w0 = b.width * vh / 2, w1 = b.width * vh * 1.25, yb = -b.reach * vh;
-            const at = (e) => Array.isArray(e) ? [e[0], -e[1] * vh] : [e, -b.inner * vh];
-            for (const e of b.angles) { const [a, ya] = at(e); bars += `<polygon points="${-w0},${ya} ${w0},${ya} ${w1},${yb} ${-w1},${yb}" transform="translate(${cx} ${cy}) rotate(${a})" fill="#000"/>`; }
-            for (const e of b.narrow || []) { const [a, ya] = at(e); bars += `<polygon points="${-w0},${ya} ${w0},${ya} ${w0},${yb} ${-w0},${yb}" transform="translate(${cx} ${cy}) rotate(${a})" fill="#000"/>`; }
+            const at = (e) => Array.isArray(e) ? [e[0], -e[1] * vh, -(e[2] || b.reach) * vh] : [e, -b.inner * vh, yb];
+            for (const e of b.angles) { const [a, ya, yc] = at(e); bars += `<polygon points="${-w0},${ya} ${w0},${ya} ${w1},${yc} ${-w1},${yc}" transform="translate(${cx} ${cy}) rotate(${a})" fill="#000"/>`; }
+            for (const e of b.narrow || []) { const [a, ya, yc] = at(e); bars += `<polygon points="${-w0},${ya} ${w0},${ya} ${w0},${yc} ${-w0},${yc}" transform="translate(${cx} ${cy}) rotate(${a})" fill="#000"/>`; }
         }
         const id = `cut-${name}-${Math.random().toString(36).slice(2, 8)}`;
         defs = `<defs><mask id="${id}" maskUnits="userSpaceOnUse" x="${x0}" y="${y0}" width="${vw}" height="${vh}"><rect x="${x0}" y="${y0}" width="${vw}" height="${vh}" fill="#fff"/>${bars}</mask></defs>`;
