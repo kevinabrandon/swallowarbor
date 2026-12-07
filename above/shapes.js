@@ -1331,7 +1331,7 @@ function shapeSVG(name, heightPx, fillColor, strokeColor, strokeWidth, debladed)
 // the rotors to lay over a silhouette, as fractions of its box: centre x and y, radius (of the box's height) and blade count.
 // tar1090 drew the blades into the outlines, so a translucent disc hides them and these turn on top.
 const ROTORS = {
-  helicopter: [[.495, .5, .33, 4]], v22_slow: [[.26, .46, .22, 3], [.745, .46, .22, 3]], v22_fast: [[.25, .45, .2, 3], [.75, .45, .2, 3]],
+  helicopter: [[.495, .5, .33, 4]], v22_slow: [[.26, .46, .22, 3], [.745, .46, .22, 3]],
   chinook: [[.5, .3, .27, 3], [.5, .72, .27, 3]],
   apache: [[.475, .43, .32, 4]], blackhawk: [[.5, .38, .4, 4]], puma: [[.495, .345, .4, 4]], dauphin: [[.5, .395, .43, 4]],
   gazelle: [[.535, .415, .42, 3]], tiger: [[.515, .395, .42, 4]], mil24: [[.475, .415, .42, 5]], gyrocopter: [[.485, .505, .5, 2]],
@@ -1367,7 +1367,7 @@ const ENGINES = {
   tornado: [[.45, .9], [.55, .9]], f5_tiger: [[.45, .92], [.55, .92]], t38: [[.45, .92], [.55, .92]], alpha_jet: [[.44, .88], [.56, .88]],
   a10: [[.4, .7], [.6, .7]], c2: [[.36, .4], [.64, .4]], uav: [[.5, .85]],
   helicopter: [], chinook: [], apache: [], blackhawk: [], puma: [], tiger: [], mil24: [], dauphin: [], gazelle: [], gyrocopter: [],
-  v22_slow: [], v22_fast: [], balloon: [], blimp: [], glider: [], para: [],
+  v22_slow: [], v22_fast: [[.25, .47], [.75, .47]], balloon: [], blimp: [], glider: [], para: [],   // in airplane mode the V-22's rotors are props
   ground_square: [], ground_emergency: [], ground_service: [], ground_unknown: [], ground_fixed: [], ground_tower: [],
 };
 const BY_COUNT = { 2: [[.35, .55], [.65, .55]], 3: [[.35, .6], [.65, .6], [.5, .85]], 4: [[.2, .62], [.37, .55], [.63, .55], [.8, .62]] };
