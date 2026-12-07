@@ -1292,7 +1292,7 @@ const PAINTED_BLADES = {
   mil24: { hub: [.475, .415], angles: [55, 118, 263, 336], narrow: [189], inner: .08, reach: .47, width: .07 },
   s61: { hub: [.53, .41], angles: [54, 120, 282, 331], narrow: [191], inner: .08, reach: .5, width: .07 },
   gyrocopter: { hub: [.485, .505], angles: [122, 303], inner: .06, reach: .56, width: .07 },
-  v22_slow: { hub: [.26, .46], angles: [30, 167], inner: .03, reach: .25, width: .07, also: { hub: [.745, .46], angles: [327, 192] } },
+  v22_slow: { hub: [.26, .46], angles: [30, 167], narrow: [270], inner: .03, reach: .25, width: .07, also: { hub: [.745, .46], angles: [327, 192], narrow: [90] } },
   chinook: { drop: [1, 2] },
 };
 function shapeSVG(name, heightPx, fillColor, strokeColor, strokeWidth, debladed) {
