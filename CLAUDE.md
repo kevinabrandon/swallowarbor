@@ -9,5 +9,7 @@ the work happens in a worktree on a branch of its own, started from a fresh `mai
 `git checkout main && git pull --ff-only && git worktree add -b <topic> .worktrees/<topic>` (`.worktrees/` is
 gitignored; the EnterWorktree tool also works, after the pull). Commit only the files you changed, never
 `git add -A` or `git commit -a`. When the change is done, push the branch and open a pull request
-(`gh pr create`); do not merge it yourself. Pages redeploys about a minute after the merge. Then remove the
+(`gh pr create`); do not merge it yourself.
+Every PR is squash-merged into one commit, so keep a PR to one change and write its title and body as the
+commit message they become. Pages redeploys about a minute after the merge. Then remove the
 worktree.
