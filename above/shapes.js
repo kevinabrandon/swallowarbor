@@ -1278,19 +1278,23 @@ function planeMarker(category, typeDesignator, typeDescription, wtc) {
 // tar1090's svgShapeToSVG, with the drawing's height given in px (its width follows the shape's proportions).
 // tar1090 painted the rotor blades into most rotorcraft outlines. For the flyover they are cut away with a mask (a dark bar
 // along each blade, from just outside the cabin to the tip) and the spinning rotor goes on top. Hub and blade angles (0 up,
-// clockwise), inner and outer radius and bar width are fractions of the shape's box. The Chinook's blades are paths of
+// clockwise), inner and outer radius and bar width are fractions of the shape's box; the bar widens toward the tip,
+// except the `narrow` angles, blades drawn close to a boom or wing, which get a thin straight bar so that survives. `tip`
+// is how many times wider the wedge is at the tip than at the cabin (1.8 unless set).
+// An entry may be [angle, inner] or [angle, inner, reach] where a blade leaves the cabin farther out, or ends sooner, than the others. The Chinook's blades are paths of
 // their own, so those are dropped instead.
 const PAINTED_BLADES = {
-  helicopter: { hub: [.497, .481], angles: [44, 135, 224, 315], inner: .09, reach: .38, width: .06 },
-  apache: { hub: [.489, .412], angles: [46, 141, 226, 312], inner: .09, reach: .35, width: .045 },
-  blackhawk: { hub: [.49, .4], angles: [42, 138, 225, 320], inner: .09, reach: .47, width: .09 },
-  puma: { hub: [.489, .279], angles: [44, 135, 224, 315], inner: .09, reach: .43, width: .06 },
-  dauphin: { hub: [.484, .317], angles: [45, 133, 225, 313], inner: .09, reach: .45, width: .05 },
-  gazelle: { hub: [.55, .43], angles: [43, 154, 270], inner: .07, reach: .42, width: .1 },
-  tiger: { hub: [.517, .374], angles: [63, 152, 243, 326], inner: .09, reach: .47, width: .075 },
-  mil24: { hub: [.499, .431], angles: [47, 120, 191, 263, 335], inner: .09, reach: .44, width: .045 },
-  gyrocopter: { hub: [.5, .47], angles: [130, 310], inner: .06, reach: .6, width: .1 },
-  v22_slow: { hub: [.25, .45], angles: [330, 210], inner: .04, reach: .27, width: .06, also: { hub: [.75, .45], angles: [30, 150] } },
+  helicopter: { hub: [.495, .5], angles: [47, 130, 225, 312], inner: .07, reach: .38, width: .07 },
+  apache: { hub: [.475, .43], angles: [48, 133, 230, 315], inner: .06, reach: .36, width: .07 },
+  blackhawk: { hub: [.5, .38], angles: [54, 143, 242, 325], inner: .07, reach: .45, width: .07 },
+  puma: { hub: [.495, .345], angles: [48, 134, 227, 311], inner: .07, reach: .44, width: .07 },
+  dauphin: { hub: [.5, .395], angles: [47, 131, 227, 314], inner: .08, reach: .48, width: .07 },
+  gazelle: { hub: [.535, .415], angles: [29, 155, [274, .12]], inner: .06, reach: .49, width: .07 },   // the left blade leaves the cabin's far side
+  tiger: { hub: [.515, .395], angles: [63, 155, 246, 329], inner: .06, reach: .47, width: .07 },
+  mil24: { hub: [.475, .415], angles: [55, 263, 336], narrow: [118, 189], inner: .08, reach: .47, width: .07 },   // 118 runs just above the right stub wing
+  s61: { hub: [.51, .42], angles: [[50, .14], [124, .18], [262, .09], [336, .16]], narrow: [[191, .22, .44]], inner: .08, reach: .5, width: .07 },
+  gyrocopter: { hub: [.485, .505], angles: [], narrow: [122, 303], inner: .11, reach: .62, width: .06 },   // the blade crosses the wing: a blade-wide slot, no wedge
+  v22_slow: { hub: [.26, .46], angles: [30, 167], narrow: [270], inner: .02, reach: .23, width: .09, tip: 1.3, also: { hub: [.745, .46], angles: [327, 192], narrow: [90] } },
   chinook: { drop: [1, 2] },
 };
 function shapeSVG(name, heightPx, fillColor, strokeColor, strokeWidth, debladed) {
@@ -1308,7 +1312,12 @@ function shapeSVG(name, heightPx, fillColor, strokeColor, strokeWidth, debladed)
         let bars = "";
         for (const b of [cut, ...(cut.also ? [{ ...cut, ...cut.also }] : [])]) {
             const cx = x0 + b.hub[0] * vw, cy = y0 + b.hub[1] * vh;
-            for (const a of b.angles) bars += `<rect x="${-b.width * vh / 2}" y="${-b.reach * vh}" width="${b.width * vh}" height="${(b.reach - b.inner) * vh}" transform="translate(${cx} ${cy}) rotate(${a})" fill="#000"/>`;
+            // a wedge: as wide as the blade at the cabin, two and a half times that at the tip, so a degree or two of error still cuts clean
+            // the bars are a stroke wider than the blade, so the blade's outline goes with it
+            const w0 = b.width * vh / 2 + strokeWidth, w1 = w0 * (b.tip || 1.8), yb = -b.reach * vh;
+            const at = (e) => Array.isArray(e) ? [e[0], -e[1] * vh, -(e[2] || b.reach) * vh] : [e, -b.inner * vh, yb];
+            for (const e of b.angles) { const [a, ya, yc] = at(e); bars += `<polygon points="${-w0},${ya} ${w0},${ya} ${w1},${yc} ${-w1},${yc}" transform="translate(${cx} ${cy}) rotate(${a})" fill="#000"/>`; }
+            for (const e of b.narrow || []) { const [a, ya, yc] = at(e); bars += `<polygon points="${-w0},${ya} ${w0},${ya} ${w0},${yc} ${-w0},${yc}" transform="translate(${cx} ${cy}) rotate(${a})" fill="#000"/>`; }
         }
         const id = `cut-${name}-${Math.random().toString(36).slice(2, 8)}`;
         defs = `<defs><mask id="${id}" maskUnits="userSpaceOnUse" x="${x0}" y="${y0}" width="${vw}" height="${vh}"><rect x="${x0}" y="${y0}" width="${vw}" height="${vh}" fill="#fff"/>${bars}</mask></defs>`;
@@ -1329,10 +1338,10 @@ function shapeSVG(name, heightPx, fillColor, strokeColor, strokeWidth, debladed)
 // the rotors to lay over a silhouette, as fractions of its box: centre x and y, radius (of the box's height) and blade count.
 // tar1090 drew the blades into the outlines, so a translucent disc hides them and these turn on top.
 const ROTORS = {
-  helicopter: [[.497, .481, .3, 4]], v22_slow: [[.25, .45, .2, 3], [.75, .45, .2, 3]], v22_fast: [[.25, .45, .2, 3], [.75, .45, .2, 3]],
+  helicopter: [[.495, .5, .33, 4]], v22_slow: [[.26, .46, .22, 3], [.745, .46, .22, 3]],
   chinook: [[.5, .3, .27, 3], [.5, .72, .27, 3]],
-  apache: [[.489, .412, .32, 4]], blackhawk: [[.49, .4, .4, 4]], puma: [[.489, .279, .37, 4]], dauphin: [[.484, .317, .4, 4]],
-  gazelle: [[.55, .43, .4, 3]], tiger: [[.517, .374, .4, 4]], mil24: [[.499, .431, .38, 5]], gyrocopter: [[.5, .47, .5, 2]],
+  apache: [[.475, .43, .32, 4]], blackhawk: [[.5, .38, .4, 4]], puma: [[.495, .345, .4, 4]], dauphin: [[.5, .395, .43, 4]],
+  gazelle: [[.5, .415, .42, 3]], tiger: [[.515, .395, .42, 4]], mil24: [[.475, .415, .42, 5]], gyrocopter: [[.485, .505, .5, 2]], s61: [[.53, .41, .45, 5]],
 };
 function rotorOverlay(name, widthPx, heightPx, fill, stroke) {
   const rotors = ROTORS[name]; if (!rotors) return "";
@@ -1365,7 +1374,7 @@ const ENGINES = {
   tornado: [[.45, .9], [.55, .9]], f5_tiger: [[.45, .92], [.55, .92]], t38: [[.45, .92], [.55, .92]], alpha_jet: [[.44, .88], [.56, .88]],
   a10: [[.4, .7], [.6, .7]], c2: [[.36, .4], [.64, .4]], uav: [[.5, .85]],
   helicopter: [], chinook: [], apache: [], blackhawk: [], puma: [], tiger: [], mil24: [], dauphin: [], gazelle: [], gyrocopter: [],
-  v22_slow: [], v22_fast: [], balloon: [], blimp: [], glider: [], para: [],
+  s61: [], v22_slow: [], v22_fast: [[.25, .47], [.75, .47]], balloon: [], blimp: [], glider: [], para: [],   // in airplane mode the V-22's rotors are props
   ground_square: [], ground_emergency: [], ground_service: [], ground_unknown: [], ground_fixed: [], ground_tower: [],
 };
 const BY_COUNT = { 2: [[.35, .55], [.65, .55]], 3: [[.35, .6], [.65, .6], [.5, .85]], 4: [[.2, .62], [.37, .55], [.63, .55], [.8, .62]] };
