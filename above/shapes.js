@@ -1289,11 +1289,11 @@ const PAINTED_BLADES = {
   blackhawk: { hub: [.5, .38], angles: [54, 143, 242, 325], inner: .07, reach: .45, width: .07 },
   puma: { hub: [.495, .345], angles: [48, 134, 227, 311], inner: .07, reach: .44, width: .07 },
   dauphin: { hub: [.5, .395], angles: [47, 131, 227, 314], inner: .08, reach: .48, width: .07 },
-  gazelle: { hub: [.535, .415], angles: [29, 155, 274], inner: .06, reach: .49, width: .07 },
+  gazelle: { hub: [.535, .415], angles: [29, 155, [274, .12]], inner: .06, reach: .49, width: .07 },   // the left blade leaves the cabin's far side
   tiger: { hub: [.515, .395], angles: [63, 155, 246, 329], inner: .06, reach: .47, width: .07 },
   mil24: { hub: [.475, .415], angles: [55, 263, 336], narrow: [118, 189], inner: .08, reach: .47, width: .07 },   // 118 runs just above the right stub wing
   s61: { hub: [.51, .42], angles: [[50, .14], [124, .18], [262, .09], [336, .16]], narrow: [[191, .22, .44]], inner: .08, reach: .5, width: .07 },
-  gyrocopter: { hub: [.485, .505], angles: [], narrow: [122, 303], inner: .11, reach: .56, width: .06 },   // the blade crosses the wing: a blade-wide slot, no wedge
+  gyrocopter: { hub: [.485, .505], angles: [], narrow: [122, 303], inner: .11, reach: .62, width: .06 },   // the blade crosses the wing: a blade-wide slot, no wedge
   v22_slow: { hub: [.26, .46], angles: [30, 167], narrow: [270], inner: .02, reach: .23, width: .09, tip: 1.3, also: { hub: [.745, .46], angles: [327, 192], narrow: [90] } },
   chinook: { drop: [1, 2] },
 };
@@ -1313,7 +1313,8 @@ function shapeSVG(name, heightPx, fillColor, strokeColor, strokeWidth, debladed)
         for (const b of [cut, ...(cut.also ? [{ ...cut, ...cut.also }] : [])]) {
             const cx = x0 + b.hub[0] * vw, cy = y0 + b.hub[1] * vh;
             // a wedge: as wide as the blade at the cabin, two and a half times that at the tip, so a degree or two of error still cuts clean
-            const w0 = b.width * vh / 2, w1 = w0 * (b.tip || 1.8), yb = -b.reach * vh;
+            // the bars are a stroke wider than the blade, so the blade's outline goes with it
+            const w0 = b.width * vh / 2 + strokeWidth, w1 = w0 * (b.tip || 1.8), yb = -b.reach * vh;
             const at = (e) => Array.isArray(e) ? [e[0], -e[1] * vh, -(e[2] || b.reach) * vh] : [e, -b.inner * vh, yb];
             for (const e of b.angles) { const [a, ya, yc] = at(e); bars += `<polygon points="${-w0},${ya} ${w0},${ya} ${w1},${yc} ${-w1},${yc}" transform="translate(${cx} ${cy}) rotate(${a})" fill="#000"/>`; }
             for (const e of b.narrow || []) { const [a, ya, yc] = at(e); bars += `<polygon points="${-w0},${ya} ${w0},${ya} ${w0},${yc} ${-w0},${yc}" transform="translate(${cx} ${cy}) rotate(${a})" fill="#000"/>`; }
@@ -1340,7 +1341,7 @@ const ROTORS = {
   helicopter: [[.495, .5, .33, 4]], v22_slow: [[.26, .46, .22, 3], [.745, .46, .22, 3]],
   chinook: [[.5, .3, .27, 3], [.5, .72, .27, 3]],
   apache: [[.475, .43, .32, 4]], blackhawk: [[.5, .38, .4, 4]], puma: [[.495, .345, .4, 4]], dauphin: [[.5, .395, .43, 4]],
-  gazelle: [[.535, .415, .42, 3]], tiger: [[.515, .395, .42, 4]], mil24: [[.475, .415, .42, 5]], gyrocopter: [[.485, .505, .5, 2]], s61: [[.53, .41, .45, 5]],
+  gazelle: [[.5, .415, .42, 3]], tiger: [[.515, .395, .42, 4]], mil24: [[.475, .415, .42, 5]], gyrocopter: [[.485, .505, .5, 2]], s61: [[.53, .41, .45, 5]],
 };
 function rotorOverlay(name, widthPx, heightPx, fill, stroke) {
   const rotors = ROTORS[name]; if (!rotors) return "";
