@@ -295,10 +295,39 @@ function openLightbox(p) {
   if (factsLine(p)) t.append(el("div", "facts", factsLine(p)));
   if (p.tags.length) t.append(tagChips(p));
   $("lb-when").textContent = `${when(p.at)} (${ago(p.at)})`; $("lb-link").href = p.link;
-  if (d.showModal) d.showModal(); else d.setAttribute("open", "");
+  const i = posts.indexOf(p);
+  $("lb-prev").hidden = i <= 0;                                  // newest: nothing newer
+  $("lb-next").hidden = i < 0 || (i === posts.length - 1 && !cursor);   // oldest loaded, and Bluesky has no more
+  d.scrollTop = 0;
+  if (!d.open) { if (d.showModal) d.showModal(); else d.setAttribute("open", ""); }
+}
+// the next or previous sighting without closing: the arrow buttons, the arrow keys (left is newer, right is older, the
+// way the list reads top to bottom), or a swipe on a phone; past the oldest loaded it asks Bluesky for more first
+let lbStepping = false;
+async function lbStep(dir) {
+  const d = $("lb"); if (!d.open || lbStepping) return;
+  let i = posts.findIndex((p) => p.uri === d.dataset.uri);
+  if (i < 0) return;
+  if (i + dir >= posts.length && cursor) { lbStepping = true; try { await loadMore(); } finally { lbStepping = false; } i = posts.findIndex((p) => p.uri === d.dataset.uri); }
+  const q = posts[i + dir];
+  if (q) openLightbox(q);
 }
 $("lb-close").addEventListener("click", () => $("lb").close());
+$("lb-prev").addEventListener("click", (ev) => { ev.stopPropagation(); lbStep(-1); });
+$("lb-next").addEventListener("click", (ev) => { ev.stopPropagation(); lbStep(1); });
 $("lb").addEventListener("click", (ev) => { if (ev.target === $("lb")) $("lb").close(); });
+document.addEventListener("keydown", (ev) => {
+  if (!$("lb").open || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+  if (ev.key === "ArrowRight" || ev.key === "ArrowDown" || ev.key === "PageDown") { ev.preventDefault(); lbStep(1); }
+  if (ev.key === "ArrowLeft" || ev.key === "ArrowUp" || ev.key === "PageUp") { ev.preventDefault(); lbStep(-1); }
+});
+let touch = null;
+$("lb").addEventListener("touchstart", (ev) => { touch = ev.touches.length === 1 ? { x: ev.touches[0].clientX, y: ev.touches[0].clientY } : null; }, { passive: true });
+$("lb").addEventListener("touchend", (ev) => {
+  if (!touch) return;
+  const dx = ev.changedTouches[0].clientX - touch.x, dy = ev.changedTouches[0].clientY - touch.y; touch = null;
+  if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) lbStep(dx < 0 ? 1 : -1);   // a swipe left goes on to the older one
+}, { passive: true });
 
 // ---- the feed -------------------------------------------------------------------------------------------------
 async function fetchFeed(cur) {
@@ -335,8 +364,8 @@ async function refresh() {
     if (!posts.length) $("latest").replaceChildren(el("p", "muted", "Bluesky isn't answering right now."));
   }
 }
-$("more").addEventListener("click", async () => {
-  if (!cursor) return;
+async function loadMore() {
+  if (!cursor || $("more").disabled) return;
   $("more").disabled = true;
   try {
     const got = await fetchFeed(cursor);
@@ -344,7 +373,8 @@ $("more").addEventListener("click", async () => {
     posts.sort((a, b) => b.at - a.at); cursor = got.cursor; renderList();
   } catch (e) { $("status").textContent = `Couldn't load more: ${e.message}`; }
   $("more").disabled = false;
-});
+}
+$("more").addEventListener("click", loadMore);
 
 // ---- the flyover: the aircraft's silhouette crosses the banner the way the real one went ----------------------
 // the silhouette crosses the band along the aircraft's real track: eastbound left to right, northbound straight up

@@ -17,7 +17,7 @@ aircraft the house's ADS-B receiver tracks overhead, in the site's own look. It 
 reads the account's posts from Bluesky's public API in the browser (`app.bsky.feed.getAuthorFeed`, no key, CORS
 open) and the screenshots come from Bluesky's CDN. The newest post's screenshot leads, with the flight, the route in
 words, the aircraft and the numbers taken from the post's text; the rest are a list, and a click on any opens its
-screenshot. It checks again every 30 seconds, and a post that is new since the last check flies the aircraft's
+screenshot; from there the arrow buttons, the arrow keys or a swipe go to the next sighting without closing. It checks again every 30 seconds, and a post that is new since the last check flies the aircraft's
 silhouette across the banner, in a straight line along the heading the post reports (north is up); the first load flies the newest sighting whatever its age. Every rotorcraft's rotors spin, a V-22's and a Chinook's two included: tar1090 painted the blades into the outlines, so the flyover cuts them away with an SVG mask (a wedge along each painted blade, fitted to the drawn pixels; the Chinook's blades are separate paths and are dropped) and lays turning blades over a faint disc at each hub. A trail hangs behind each engine, placed per silhouette (two behind a 737's wing pods or a Gulfstream's tail pods, four behind a 747, one from a Cessna's tail, none for a helicopter); a shape without a listed position gets one per engine from tar1090's type description.
 
 Photos of the airframes come from [planespotters.net](https://www.planespotters.net)'s public API, looked up from

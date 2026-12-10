@@ -76,6 +76,13 @@ dialog.lb .lb-body { padding: 14px 18px 18px; display: grid; gap: 8px; }
 dialog.lb .lb-row { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
 dialog.lb .lb-close { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; border-radius: 50%; border: 0; background: rgba(22, 25, 37, .75); color: var(--ink);
   font-size: 22px; line-height: 1; cursor: pointer; }
+/* newer and older, at the dialog's sides (fixed, so they stay put while the dialog scrolls); on a phone they ride the edges */
+dialog.lb .lb-nav { position: fixed; top: 50%; transform: translateY(-50%); width: 40px; height: 56px; border: 0; border-radius: 8px;
+  background: rgba(22, 25, 37, .75); color: var(--ink); font-size: 34px; line-height: 1; cursor: pointer; padding: 0 0 4px; }
+dialog.lb .lb-nav.prev { left: max(6px, calc(50% - min(380px, 47vw) - 46px)); }
+dialog.lb .lb-nav.next { right: max(6px, calc(50% - min(380px, 47vw) - 46px)); }
+dialog.lb .lb-nav:hover { background: rgba(22, 25, 37, .95); }
+dialog.lb .lb-nav[hidden] { display: none; }
 
 /* the flyover: a silhouette of the aircraft crossing the banner when a new sighting is posted, a trail behind each engine */
 .flyover { position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; color: #fff; will-change: transform;
