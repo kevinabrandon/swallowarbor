@@ -35,6 +35,7 @@ function ago(d) {
   if (s < 86400) return `${Math.round(s / 3600)} h ago`;
   return `${Math.round(s / 86400)} d ago`;
 }
+const nth = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
 function when(d) { return fmtKey.format(d) === fmtKey.format(new Date()) ? shortTime(d) : `${fmtDay.format(d)}, ${shortTime(d)}`; }
 const place = (code) => AIRPORTS[code] || code;
 // "San Luis Obispo, CA to Santa Barbara, CA"; with one end unknown, "from San Luis Obispo, CA" or "to Santa Barbara, CA"
@@ -47,7 +48,8 @@ function routeWords(legs) {
 
 // ---- one post, taken apart ----------------------------------------------------------------------------------
 // "#QXE2249 SAN-SBP, Embraer ERJ-170-200 (long wing) (Horizon Air, 2017) : 0.5 mi away @ 3575 ft and 53.0° frm hrzn,
-//  heading N @ 243mi/h 23:25:09. #AfterHours #WelcomeHome #AboveSwallowArbor ..." (older posts lack the type part)
+//  heading N @ 243mi/h 23:25:09. 7th sighting. #AfterHours #WelcomeHome #AboveSwallowArbor ..." (older posts lack the
+//  type part; the sighting count, from the second visit on, since 2026-12-10)
 // a US registration, or a hyphenated one (C-GABC, G-ABCD, VH-ABC): a flight that is one names the airframe itself
 const REGISTRATION = /^(N[1-9]\d{0,4}[A-Z]{0,2}|[A-Z0-9]{1,2}-[A-Z0-9]{2,5})$/;
 const FACTS = /([\d.]+) mi away @ (\d+) ft and ([\d.]+)° frm hrzn, heading ([NSEW]{1,3}) @ (\d+)\s*mi\/h (\d\d:\d\d:\d\d)/;
@@ -59,6 +61,8 @@ function parsePost(item) {
   const head = body.match(/^#(\S+)(?: ((?:[A-Z0-9]{3,4}|\?)(?:-(?:[A-Z0-9]{3,4}|\?))+))?(?:, (.*?) \(([^()]*)\))? : /)
             || body.match(/^(Unidentified aircraft)()()() /);
   const facts = body.match(FACTS) || [];
+  const seenM = body.match(/\b(\d+)(?:st|nd|rd|th) sighting\b/);
+  const seen = seenM ? Number(seenM[1]) : allTags.includes("#FirstSighting") ? 1 : 0;   // 0: the post doesn't say
   let operator = "", year = "";
   if (head && head[4]) {
     const oy = head[4].match(/^(.*?)(?:, (\d{4}))?$/);
@@ -76,7 +80,7 @@ function parsePost(item) {
     at: new Date(r.createdAt || post.indexedAt), text,
     flight, reg, hex: hexM ? hexM[1] : "",
     route: legs, routeWords: routeWords(legs),
-    desc, operator, year, tags,
+    desc, operator, year, tags, seen,
     dist: facts[1] || "", alt: facts[2] || "", el: facts[3] || "", heading: facts[4] || "", speed: facts[5] || "",
     thumb: img ? img.thumb : "", full: img ? img.fullsize : "", alt_text: img ? img.alt || "" : "",
     ratio: img && img.aspectRatio ? img.aspectRatio.width / img.aspectRatio.height : 1,
@@ -94,6 +98,7 @@ function markerFor(p) {
   const s = d.toLowerCase();
   if (/helicopter|ec-1|bell 2|bell 4|sikorsky|robinson|airbus helicopters|agusta|eurocopter/.test(s)) return ["helicopter", 1];
   if (/747|a-?380|777|787|a-?330|a-?350|dc-10|md-11|767/.test(s)) return ["heavy_2e", 0.96];
+  if (/c-?130|hercules/.test(s)) return ["c130", 1];           // the bot's "Lockheed Martin C-130J-30 Hercules" is not tar1090's name
   if (/citation|gulfstream|challenger|global|learjet|falcon|phenom|hawker|legacy|praetor/.test(s)) return ["jet_swept", 0.96];
   if (/king air|caravan|pc-12|metro|twin|baron|pilatus|tbm|kodiak/.test(s)) return ["twin_large", 0.96];
   if (/cessna|cirrus|piper|bonanza|diamond|mooney|beech|grumman|american aa|rv-|skyhawk/.test(s)) return ["cessna", 1];
@@ -203,6 +208,7 @@ function headLine(p, badge) {
   const f = el("span", "flight", p.flight); h.append(f);
   if (badge) withLogo(p, "badge", (img) => f.prepend(img));
   if (p.routeWords) h.append(el("span", "route", p.routeWords));
+  if (p.seen) h.append(el("span", "seen", `${nth(p.seen)} sighting`));
   return h;
 }
 function tagChips(p) {
