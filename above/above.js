@@ -37,6 +37,13 @@ function ago(d) {
 }
 function when(d) { return fmtKey.format(d) === fmtKey.format(new Date()) ? shortTime(d) : `${fmtDay.format(d)}, ${shortTime(d)}`; }
 const place = (code) => AIRPORTS[code] || code;
+// "San Luis Obispo, CA to Santa Barbara, CA"; with one end unknown, "from San Luis Obispo, CA" or "to Santa Barbara, CA"
+function routeWords(legs) {
+  const known = legs.filter((l) => l !== "?");
+  if (!known.length) return "";
+  if (known.length === legs.length) return legs.map(place).join(" to ");
+  return (legs[legs.length - 1] === "?" ? "from " : "to ") + known.map(place).join(" to ");
+}
 
 // ---- one post, taken apart ----------------------------------------------------------------------------------
 // "#QXE2249 SAN-SBP, Embraer ERJ-170-200 (long wing) (Horizon Air, 2017) : 0.5 mi away @ 3575 ft and 53.0° frm hrzn,
@@ -49,7 +56,7 @@ function parsePost(item) {
   const allTags = [...text.matchAll(/#[A-Za-z0-9_]+/g)].map((m) => m[0]);
   const tags = allTags.slice(1).filter((t) => !CONSTANT_TAGS.has(t));
   const body = text.replace(/(\s*#[A-Za-z0-9_]+)+\s*$/, "").trim();
-  const head = body.match(/^#(\S+)(?: ([A-Z0-9]{3,4}(?:-[A-Z0-9]{3,4})+))?(?:, (.*?) \(([^()]*)\))? : /)
+  const head = body.match(/^#(\S+)(?: ((?:[A-Z0-9]{3,4}|\?)(?:-(?:[A-Z0-9]{3,4}|\?))+))?(?:, (.*?) \(([^()]*)\))? : /)
             || body.match(/^(Unidentified aircraft)()()() /);
   const facts = body.match(FACTS) || [];
   let operator = "", year = "";
@@ -59,7 +66,7 @@ function parsePost(item) {
   }
   const desc = head && head[3] && head[3] !== "?" ? head[3] : "";
   const img = (post.embed && post.embed.images && post.embed.images[0]) || null;
-  const legs = head && head[2] ? head[2].split("-") : [];
+  const legs = head && head[2] ? head[2].split("-") : [];   // a leg may be "?": the bot didn't know that end of the route
   const alt = img ? img.alt || "" : "";
   const flight = head ? head[1] : body.split(" ")[0].replace(/^#/, "");
   const regM = alt.match(/registration ([A-Z0-9-]+)/), hexM = alt.match(/\bhex ([0-9A-F]{6})\b/);
@@ -68,7 +75,7 @@ function parsePost(item) {
     uri: post.uri, link: `https://bsky.app/profile/${ACTOR}/post/${post.uri.split("/").pop()}`,
     at: new Date(r.createdAt || post.indexedAt), text,
     flight, reg, hex: hexM ? hexM[1] : "",
-    route: legs, routeWords: legs.length ? legs.map(place).join(" to ") : "",
+    route: legs, routeWords: routeWords(legs),
     desc, operator, year, tags,
     dist: facts[1] || "", alt: facts[2] || "", el: facts[3] || "", heading: facts[4] || "", speed: facts[5] || "",
     thumb: img ? img.thumb : "", full: img ? img.fullsize : "", alt_text: img ? img.alt || "" : "",
@@ -78,7 +85,7 @@ function parsePost(item) {
 
 // ---- the silhouette: the type designator when the post names one, else the type's long name in tar1090's table ----
 const TYPE_NAMES = {};
-for (const [code, [name]] of Object.entries(AIRCRAFT_TYPES)) if (!(name.toUpperCase() in TYPE_NAMES)) TYPE_NAMES[name.toUpperCase()] = code;
+for (const [code, [name]] of Object.entries(AIRCRAFT_TYPES)) if (name && !(name.toUpperCase() in TYPE_NAMES)) TYPE_NAMES[name.toUpperCase()] = code;   // BALL, DRON, GND have no name: a post without a type is not a balloon
 function markerFor(p) {
   const d = (p.desc || "").trim();
   if (p.flight === "DEMO" && shapes[d.toLowerCase()]) return [d.toLowerCase(), 1];   // the demo may name a shape outright: glider, chinook
