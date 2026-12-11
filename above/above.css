@@ -74,6 +74,7 @@ dialog.lb figure.photo img.plane { height: auto; }
 dialog.lb figure.photo figcaption { font-size: 13px; }
 dialog.lb .lb-body { padding: 14px 18px 18px; display: grid; gap: 8px; }
 dialog.lb .lb-row { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+dialog.lb .lb-links { white-space: nowrap; }
 dialog.lb .lb-close { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; border-radius: 50%; border: 0; background: rgba(22, 25, 37, .75); color: var(--ink);
   font-size: 22px; line-height: 1; cursor: pointer; }
 /* newer and older, at the dialog's sides (fixed, so they stay put while the dialog scrolls); on a phone they ride the edges */
