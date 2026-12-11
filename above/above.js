@@ -12,9 +12,17 @@
 // A row's picture is the planespotters photo when there is one, else the airline's logo (FlightAware's, by the
 // three-letter airline code that starts an airline callsign), else the post's screenshot. The newest sighting and
 // the lightbox carry the logo as a badge by the flight number.
+//
+// The bot posts to Threads too, and the interesting sightings to X, and writes a small public record per posted
+// sighting into its Bluesky repository (AboveTustin's [bluesky] manifest: the sighting's id and the URL of each post it
+// became). The page lists those records (com.atproto.repo.listRecords, no key, CORS open) beside the feed and offers
+// each sighting's post on every network it reached.
 
 const ACTOR = "above.swallowarbor.com";
 const API = "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed";
+const RECORDS = "https://bsky.social/xrpc/com.atproto.repo.listRecords";   // the PDS entryway lists any collection of the account
+const MANIFEST = "io.github.kevinabrandon.abovetustin.sighting";
+const NETWORK_NAMES = { bluesky: "Bluesky", threads: "Threads", x: "X" };
 const TZ = "America/Los_Angeles";
 const POLL_MS = 30000;
 const demo = new URLSearchParams(location.search);   // ?flyover=&type= tries the animation
@@ -219,13 +227,28 @@ function tagChips(p) {
 function whenLine(p) {
   const w = el("div", "when");
   const a = el("a", null, `${when(p.at)} (${ago(p.at)})`); a.href = p.link; a.title = "Open on Bluesky";
-  w.append(a);
+  w.append(a, ...networkLinks(p, false));
   return w;
+}
+// the post on each network it reached: "Bluesky · Threads · X" as links (the Bluesky one left out when the time already links it)
+function networkLinks(p, withBluesky) {
+  const where = { bluesky: p.link, ...linksFor(p) };
+  const out = [];
+  for (const net of withBluesky ? ["bluesky", "threads", "x"] : ["threads", "x"]) {
+    if (!where[net]) continue;
+    const a = el("a", null, NETWORK_NAMES[net]); a.href = where[net]; a.title = `Open on ${NETWORK_NAMES[net]}`;
+    out.push(" · ", a);
+  }
+  if (!withBluesky) return out;
+  out.shift(); return out;
 }
 
 let latest = null, posts = [], cursor = null;
 const seen = new Set();
 let primed = false;
+const links = new Map();                 // Bluesky post rkey -> { threads, x }: the post's URL on the other networks
+let linksCursor = null, linksPrimed = false;
+function linksFor(p) { return links.get(p.uri.split("/").pop()) || {}; }
 
 function renderLatest(p) {
   const box = $("latest"); box.replaceChildren();
@@ -294,7 +317,7 @@ function openLightbox(p) {
   if (whatLine(p)) t.append(el("div", "what", whatLine(p)));
   if (factsLine(p)) t.append(el("div", "facts", factsLine(p)));
   if (p.tags.length) t.append(tagChips(p));
-  $("lb-when").textContent = `${when(p.at)} (${ago(p.at)})`; $("lb-link").href = p.link;
+  $("lb-when").textContent = `${when(p.at)} (${ago(p.at)})`; $("lb-links").replaceChildren("Open on ", ...networkLinks(p, true));
   const i = posts.indexOf(p);
   $("lb-prev").hidden = i <= 0;                                  // newest: nothing newer
   $("lb-next").hidden = i < 0 || (i === posts.length - 1 && !cursor);   // oldest loaded, and Bluesky has no more
@@ -338,9 +361,26 @@ async function fetchFeed(cur) {
   const j = await r.json();
   return { posts: (j.feed || []).filter((f) => !f.reason && f.post.author.handle === ACTOR).map(parsePost), cursor: j.cursor || null };
 }
+// the bot's sighting records, newest first (their keys start with the time): 100 cover more than a page of posts
+async function fetchLinks(cur) {
+  const u = new URL(RECORDS); u.searchParams.set("repo", ACTOR); u.searchParams.set("collection", MANIFEST); u.searchParams.set("limit", "100");
+  if (cur) u.searchParams.set("cursor", cur);
+  const r = await fetch(u, { cache: "no-store" });
+  if (!r.ok) throw new Error(`Bluesky answered ${r.status}`);
+  const j = await r.json();
+  for (const rec of j.records || []) {
+    const posts = (rec.value || {}).posts || {};
+    if (typeof posts.bluesky !== "string") continue;
+    const found = {};
+    for (const net of ["threads", "x"]) if (typeof posts[net] === "string" && posts[net].startsWith("https://")) found[net] = posts[net];
+    links.set(posts.bluesky.split("/").pop(), found);
+  }
+  if (!linksPrimed || cur) linksCursor = j.cursor || null;
+  linksPrimed = true;
+}
 async function refresh() {
   try {
-    const got = await fetchFeed();
+    const [got] = await Promise.all([fetchFeed(), fetchLinks().catch(() => {})]);   // no records yet is no reason to show nothing
     const fresh = new Set();
     for (const p of got.posts) if (!seen.has(p.uri)) { seen.add(p.uri); if (primed) fresh.add(p.uri); }
     // keep anything we had paged in beyond the first 50
@@ -368,7 +408,7 @@ async function loadMore() {
   if (!cursor || $("more").disabled) return;
   $("more").disabled = true;
   try {
-    const got = await fetchFeed(cursor);
+    const [got] = await Promise.all([fetchFeed(cursor), linksCursor ? fetchLinks(linksCursor).catch(() => {}) : null]);
     for (const p of got.posts) { seen.add(p.uri); if (!posts.some((x) => x.uri === p.uri)) posts.push(p); }
     posts.sort((a, b) => b.at - a.at); cursor = got.cursor; renderList();
   } catch (e) { $("status").textContent = `Couldn't load more: ${e.message}`; }
